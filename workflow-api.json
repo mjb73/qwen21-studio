@@ -25,15 +25,15 @@
       "class_type": "HashTextClipboard",
       "inputs": {
         "use_clipboard": false,
-        "manual_text": "spanish heritage court: a classic courtyard with stucco walls and vibrant bougainvillea flowers, half-body shot, woman wearing Sports bra and athletic leggings., Lucia, Latina woman in her late twenties with an athletic build, long wavy dark brown hair, brown eyes, and warm olive skin., weight centered, arms relaxed at the sides, level gaze, mascara, eye makeup, subtle lipstick, glamorous photo of concept art of breathtaking, digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light, award-winning, professional, highly detailed, digital artwork, illustrative, painterly, matte painting, highly detailed, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed."
+        "manual_text": "desert highway outpost: a dusty roadside diner and gas station under a scorching midday sun, half-body shot, woman wearing Cropped denim jacket, halter bralette, matching mini skirt, and cat-eye glasses., Lucia, Latina woman in her late twenties with an athletic build, long wavy dark brown hair, brown eyes, and warm olive skin., weight centered, arms relaxed at the sides, level gaze, mascara, eye makeup, lipstick, GTA style art of, satirical, exaggerated, GTA art style, vibrant colors, iconic characters, action-packed."
       }
     },
     "4": {
       "class_type": "LoraLoader",
       "inputs": {
         "lora_name": "Krea2Izayoi_T1_175205_2465step.safetensors",
-        "strength_model": 0.6,
-        "strength_clip": 0.6,
+        "strength_model": 0.5,
+        "strength_clip": 0.5,
         "model": [
           "1",
           0
@@ -48,8 +48,8 @@
       "class_type": "LoraLoader",
       "inputs": {
         "lora_name": "RapunzelsTangledAdventure_K2_0.16.safetensors",
-        "strength_model": 0.5,
-        "strength_clip": 0.5,
+        "strength_model": 0.4,
+        "strength_clip": 0.4,
         "model": [
           "4",
           0
@@ -86,7 +86,7 @@
     "8": {
       "class_type": "EmptyLatentImage",
       "inputs": {
-        "width": 960,
+        "width": 1088,
         "height": 1472,
         "batch_size": 1
       }
@@ -139,17 +139,17 @@
           "10",
           0
         ],
-        "filename_prefix": "20261121_spanish-heritage-court-a-classic-courtya",
+        "filename_prefix": "20261121_desert-highway-outpost-a-dusty-roadside-",
         "extension": "png",
         "steps": 8,
         "cfg": 1.0,
         "modelname_string": "krea2_turbo_fp8_scaled.safetensors",
         "sampler_name_string": "euler",
         "scheduler_string": "simple",
-        "positive": "spanish heritage court: a classic courtyard with stucco walls and vibrant bougainvillea flowers, half-body shot, woman wearing Sports bra and athletic leggings., Lucia, Latina woman in her late twenties with an athletic build, long wavy dark brown hair, brown eyes, and warm olive skin., weight centered, arms relaxed at the sides, level gaze, mascara, eye makeup, subtle lipstick, glamorous photo of concept art of breathtaking, digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light, award-winning, professional, highly detailed, digital artwork, illustrative, painterly, matte painting, highly detailed, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed.",
+        "positive": "desert highway outpost: a dusty roadside diner and gas station under a scorching midday sun, half-body shot, woman wearing Cropped denim jacket, halter bralette, matching mini skirt, and cat-eye glasses., Lucia, Latina woman in her late twenties with an athletic build, long wavy dark brown hair, brown eyes, and warm olive skin., weight centered, arms relaxed at the sides, level gaze, mascara, eye makeup, lipstick, GTA style art of, satirical, exaggerated, GTA art style, vibrant colors, iconic characters, action-packed.",
         "negative": "",
         "seed_value": 42,
-        "width": 960,
+        "width": 1088,
         "height": 1472,
         "lossless_webp": true,
         "quality_jpeg_or_webp": 100,
