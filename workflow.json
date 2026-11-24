@@ -107,8 +107,8 @@
       ],
       "widgets_values": [
         "Krea2Izayoi_T1_175205_2465step.safetensors",
-        0.5,
-        0.5
+        0.2,
+        0.2
       ]
     },
     {
@@ -144,8 +144,8 @@
       ],
       "widgets_values": [
         "RapunzelsTangledAdventure_K2_0.16.safetensors",
-        0.4,
-        0.4
+        0.1,
+        0.1
       ]
     },
     {
@@ -169,7 +169,7 @@
       ],
       "widgets_values": [
         false,
-        "desert highway outpost: a dusty roadside diner and gas station under a scorching midday sun, half-body shot, woman wearing Cropped denim jacket, halter bralette, matching mini skirt, and cat-eye glasses., Lucia, Latina woman in her late twenties with an athletic build, long wavy dark brown hair, brown eyes, and warm olive skin., weight centered, arms relaxed at the sides, level gaze, mascara, eye makeup, lipstick, GTA style art of, satirical, exaggerated, GTA art style, vibrant colors, iconic characters, action-packed."
+        "slate minimalism: a clean, professional studio setting with a deep slate grey backdrop for high contrast, full-body shot, \nwoman wearing \n\nrose sweetheart with wide shoulder straps and pencil skirt dress, baby blue belt \n\n\nLucia, Latina woman in her late twenties with an athletic build, long wavy dark brown hair, brown eyes, and warm olive skin., standing straight, arms at sides, front view, mascara, eye makeup, subtle lipstick, digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light."
       ]
     },
     {
@@ -360,14 +360,14 @@
       ],
       "outputs": [],
       "widgets_values": [
-        "20261121_desert-highway-outpost-a-dusty-roadside-",
+        "20261123_slate-minimalism-a-clean-professional-st",
         "png",
         8,
         1.0,
         "krea2_turbo_fp8_scaled.safetensors",
         "euler",
         "simple",
-        "desert highway outpost: a dusty roadside diner and gas station under a scorching midday sun, half-body shot, woman wearing Cropped denim jacket, halter bralette, matching mini skirt, and cat-eye glasses., Lucia, Latina woman in her late twenties with an athletic build, long wavy dark brown hair, brown eyes, and warm olive skin., weight centered, arms relaxed at the sides, level gaze, mascara, eye makeup, lipstick, GTA style art of, satirical, exaggerated, GTA art style, vibrant colors, iconic characters, action-packed.",
+        "slate minimalism: a clean, professional studio setting with a deep slate grey backdrop for high contrast, full-body shot, \nwoman wearing \n\nrose sweetheart with wide shoulder straps and pencil skirt dress, baby blue belt \n\n\nLucia, Latina woman in her late twenties with an athletic build, long wavy dark brown hair, brown eyes, and warm olive skin., standing straight, arms at sides, front view, mascara, eye makeup, subtle lipstick, digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light.",
         "",
         42,
         1088,
