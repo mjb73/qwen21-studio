@@ -22,7 +22,7 @@
         }
       ],
       "widgets_values": [
-        "krea2_turbo_fp8_scaled.safetensors",
+        "qwen_image_2.1_int8_convrot.safetensors",
         "default"
       ]
     },
@@ -46,8 +46,8 @@
         }
       ],
       "widgets_values": [
-        "qwen3vl_4b_fp8_scaled.safetensors",
-        "krea2",
+        "qwen3vl_8b_int8_convrot.safetensors",
+        "qwen_image",
         "default"
       ]
     },
@@ -71,7 +71,7 @@
         }
       ],
       "widgets_values": [
-        "qwen_image_vae.safetensors"
+        "qwen_image_2.1_vae_bf16.safetensors"
       ]
     },
     {
@@ -106,9 +106,9 @@
         }
       ],
       "widgets_values": [
-        "Krea2Izayoi_T1_175205_2465step.safetensors",
-        0.2,
-        0.2
+        "qwen/GTA6-Qwen 2.1.safetensors",
+        0.3,
+        0.3
       ]
     },
     {
@@ -143,7 +143,7 @@
         }
       ],
       "widgets_values": [
-        "RapunzelsTangledAdventure_K2_0.16.safetensors",
+        "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
         0.1,
         0.1
       ]
@@ -169,12 +169,12 @@
       ],
       "widgets_values": [
         false,
-        "slate minimalism: a clean, professional studio setting with a deep slate grey backdrop for high contrast, full-body shot, \nwoman wearing \n\nrose sweetheart with wide shoulder straps and pencil skirt dress, baby blue belt \n\n\nLucia, Latina woman in her late twenties with an athletic build, long wavy dark brown hair, brown eyes, and warm olive skin., standing straight, arms at sides, front view, mascara, eye makeup, subtle lipstick, digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light."
+        "frosty azure gradient: a minimalist cold-blue gradient background that enhances the wintry tones of the character, half-body shot, woman wearing Flannel shirt tied at the waist, white crop top underneath, and leggings., Anya, Russian, fair, cool undertones skin tone with ash blonde hair in a long, wavy, side-parted style. Eyes: pale gray-blue with a frosty cool tone., weight centered, arms relaxed at the sides, level gaze, mascara, eye makeup, subtle lipstick, digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light."
       ]
     },
     {
       "id": 6,
-      "type": "DoubleClipTextEncode",
+      "type": "TextEncodeQwenImage21",
       "pos": [
         800,
         40
@@ -262,8 +262,8 @@
         }
       ],
       "widgets_values": [
-        1088,
-        1472,
+        704,
+        1280,
         1
       ]
     },
@@ -305,7 +305,7 @@
       "widgets_values": [
         42,
         "fixed",
-        8,
+        25,
         1.0,
         "euler",
         "simple",
@@ -360,18 +360,18 @@
       ],
       "outputs": [],
       "widgets_values": [
-        "20261123_slate-minimalism-a-clean-professional-st",
+        "20261205_frosty-azure-gradient-a-minimalist-cold-",
         "png",
-        8,
+        25,
         1.0,
-        "krea2_turbo_fp8_scaled.safetensors",
+        "qwen_image_2.1_int8_convrot.safetensors",
         "euler",
         "simple",
-        "slate minimalism: a clean, professional studio setting with a deep slate grey backdrop for high contrast, full-body shot, \nwoman wearing \n\nrose sweetheart with wide shoulder straps and pencil skirt dress, baby blue belt \n\n\nLucia, Latina woman in her late twenties with an athletic build, long wavy dark brown hair, brown eyes, and warm olive skin., standing straight, arms at sides, front view, mascara, eye makeup, subtle lipstick, digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light.",
+        "frosty azure gradient: a minimalist cold-blue gradient background that enhances the wintry tones of the character, half-body shot, woman wearing Flannel shirt tied at the waist, white crop top underneath, and leggings., Anya, Russian, fair, cool undertones skin tone with ash blonde hair in a long, wavy, side-parted style. Eyes: pale gray-blue with a frosty cool tone., weight centered, arms relaxed at the sides, level gaze, mascara, eye makeup, subtle lipstick, digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light.",
         "",
         42,
-        1088,
-        1472,
+        704,
+        1280,
         true,
         100,
         ""
