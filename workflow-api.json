@@ -3,37 +3,37 @@
     "1": {
       "class_type": "UNETLoader",
       "inputs": {
-        "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
+        "unet_name": "krea2_turbo_fp8_scaled.safetensors",
         "weight_dtype": "default"
       }
     },
     "2": {
       "class_type": "CLIPLoader",
       "inputs": {
-        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
-        "type": "qwen_image",
+        "clip_name": "qwen3vl_4b_fp8_scaled.safetensors",
+        "type": "krea2",
         "device": "default"
       }
     },
     "3": {
       "class_type": "VAELoader",
       "inputs": {
-        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+        "vae_name": "qwen_image_vae.safetensors"
       }
     },
     "5": {
       "class_type": "HashTextClipboard",
       "inputs": {
         "use_clipboard": false,
-        "manual_text": "frosty azure gradient: a minimalist cold-blue gradient background that enhances the wintry tones of the character, half-body shot, woman wearing Flannel shirt tied at the waist, white crop top underneath, and leggings., Anya, Russian, fair, cool undertones skin tone with ash blonde hair in a long, wavy, side-parted style. Eyes: pale gray-blue with a frosty cool tone., weight centered, arms relaxed at the sides, level gaze, mascara, eye makeup, subtle lipstick, digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light."
+        "manual_text": "Young european woman, brunette pony tail, blue eyes, eye shadow, youthful early-twenties appearance, smooth unlined skin, and subtle muted red lipstick.  Medium three-quarter shot of this woman standing   both arms raised loosely overhead, wrists crossed, legs apart, easy smile, cleavage, medium sized breasts    Her expression is calm, composed, and lifelike, with a subtle closed-mouth half-smile, relaxed eyelids, and an attentive gaze toward the camera with soft eye catchlights. Wide camera distance with empty headroom above her head and well-proportioned anatomy from head to mid-thigh.  Wearing a   Bridal lingerie with lace, satin, and garters, stockings, rendered with realistic fabric weave, stitched seams, and natural tension folds.  Place her in a midnight velvet suite: a moody, deep navy and silver boudoir with heavy velvet textures,   glamorous photo of digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed. with subtle rim light separating her silhouette from the fog, sharp focus on the subject."
       }
     },
     "4": {
       "class_type": "LoraLoader",
       "inputs": {
-        "lora_name": "qwen/GTA6-Qwen 2.1.safetensors",
-        "strength_model": 0.3,
-        "strength_clip": 0.3,
+        "lora_name": "Krea2Izayoi_T1_175205_2465step.safetensors",
+        "strength_model": 0.4,
+        "strength_clip": 0.4,
         "model": [
           "1",
           0
@@ -44,54 +44,35 @@
         ]
       }
     },
-    "12": {
-      "class_type": "LoraLoader",
-      "inputs": {
-        "lora_name": "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
-        "strength_model": 0.1,
-        "strength_clip": 0.1,
-        "model": [
-          "4",
-          0
-        ],
-        "clip": [
-          "4",
-          1
-        ]
-      }
-    },
     "6": {
-      "class_type": "TextEncodeQwenImage21",
+      "class_type": "DoubleClipTextEncode",
       "inputs": {
         "clip": [
-          "12",
+          "4",
           1
         ],
-        "prompt": [
+        "positive_prompt": [
           "5",
           0
         ],
-        "negative_prompt": "",
-        "resolution": 0
+        "negative_prompt": ""
+      }
+    },
+    "7": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "6",
+          1
+        ]
       }
     },
     "8": {
       "class_type": "EmptyLatentImage",
       "inputs": {
-        "width": 704,
-        "height": 1280,
+        "width": 960,
+        "height": 1472,
         "batch_size": 1
-      }
-    },
-    "16": {
-      "class_type": "QwenImage21Cache",
-      "inputs": {
-        "model": [
-          "12",
-          0
-        ],
-        "device": "auto",
-        "dtype": "default"
       }
     },
     "9": {
@@ -99,13 +80,13 @@
       "inputs": {
         "seed": 42,
         "control_after_generate": "fixed",
-        "steps": 25,
+        "steps": 8,
         "cfg": 1.0,
         "sampler_name": "euler",
         "scheduler": "simple",
         "denoise": 1.0,
         "model": [
-          "16",
+          "4",
           0
         ],
         "positive": [
@@ -113,8 +94,8 @@
           0
         ],
         "negative": [
-          "6",
-          1
+          "7",
+          0
         ],
         "latent_image": [
           "8",
@@ -142,18 +123,18 @@
           "10",
           0
         ],
-        "filename_prefix": "20261205_frosty-azure-gradient-a-minimalist-cold-",
+        "filename_prefix": "20261206_Young-european-woman-brunette-pony-tail-",
         "extension": "png",
-        "steps": 25,
+        "steps": 8,
         "cfg": 1.0,
-        "modelname_string": "qwen_image_2.1_int8_convrot.safetensors",
+        "modelname_string": "krea2_turbo_fp8_scaled.safetensors",
         "sampler_name_string": "euler",
         "scheduler_string": "simple",
-        "positive": "frosty azure gradient: a minimalist cold-blue gradient background that enhances the wintry tones of the character, half-body shot, woman wearing Flannel shirt tied at the waist, white crop top underneath, and leggings., Anya, Russian, fair, cool undertones skin tone with ash blonde hair in a long, wavy, side-parted style. Eyes: pale gray-blue with a frosty cool tone., weight centered, arms relaxed at the sides, level gaze, mascara, eye makeup, subtle lipstick, digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light.",
+        "positive": "Young european woman, brunette pony tail, blue eyes, eye shadow, youthful early-twenties appearance, smooth unlined skin, and subtle muted red lipstick.  Medium three-quarter shot of this woman standing   both arms raised loosely overhead, wrists crossed, legs apart, easy smile, cleavage, medium sized breasts    Her expression is calm, composed, and lifelike, with a subtle closed-mouth half-smile, relaxed eyelids, and an attentive gaze toward the camera with soft eye catchlights. Wide camera distance with empty headroom above her head and well-proportioned anatomy from head to mid-thigh.  Wearing a   Bridal lingerie with lace, satin, and garters, stockings, rendered with realistic fabric weave, stitched seams, and natural tension folds.  Place her in a midnight velvet suite: a moody, deep navy and silver boudoir with heavy velvet textures,   glamorous photo of digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed. with subtle rim light separating her silhouette from the fog, sharp focus on the subject.",
         "negative": "",
         "seed_value": 42,
-        "width": 704,
-        "height": 1280,
+        "width": 960,
+        "height": 1472,
         "lossless_webp": true,
         "quality_jpeg_or_webp": 100,
         "flnm_postfix": ""
