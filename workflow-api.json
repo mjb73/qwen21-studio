@@ -25,13 +25,13 @@
       "class_type": "HashTextClipboard",
       "inputs": {
         "use_clipboard": false,
-        "manual_text": "Young european woman, brunette pony tail, blue eyes, eye shadow, youthful early-twenties appearance, smooth unlined skin, and subtle muted red lipstick.  Medium three-quarter shot of this woman standing   both arms raised loosely overhead, wrists crossed, legs apart, easy smile, cleavage, medium sized breasts    Her expression is calm, composed, and lifelike, with a subtle closed-mouth half-smile, relaxed eyelids, and an attentive gaze toward the camera with soft eye catchlights. Wide camera distance with empty headroom above her head and well-proportioned anatomy from head to mid-thigh.  Wearing a   Bridal lingerie with lace, satin, and garters, stockings, rendered with realistic fabric weave, stitched seams, and natural tension folds.  Place her in a midnight velvet suite: a moody, deep navy and silver boudoir with heavy velvet textures,   glamorous photo of digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed. with subtle rim light separating her silhouette from the fog, sharp focus on the subject."
+        "manual_text": "cartoon character of a young man european short curly brown hair - wearing gym shorts and muscle vest labelled \"20 TODAY\" holding a set of weights above his head. A little white dog sits and looks up at him"
       }
     },
     "4": {
       "class_type": "LoraLoader",
       "inputs": {
-        "lora_name": "Krea2Izayoi_T1_175205_2465step.safetensors",
+        "lora_name": "RapunzelsTangledAdventure_K2_0.16.safetensors",
         "strength_model": 0.4,
         "strength_clip": 0.4,
         "model": [
@@ -70,8 +70,8 @@
     "8": {
       "class_type": "EmptyLatentImage",
       "inputs": {
-        "width": 960,
-        "height": 1472,
+        "width": 1216,
+        "height": 1216,
         "batch_size": 1
       }
     },
@@ -123,18 +123,18 @@
           "10",
           0
         ],
-        "filename_prefix": "20261206_Young-european-woman-brunette-pony-tail-",
+        "filename_prefix": "20261213_cartoon-character-of-a-young-man-europea",
         "extension": "png",
         "steps": 8,
         "cfg": 1.0,
         "modelname_string": "krea2_turbo_fp8_scaled.safetensors",
         "sampler_name_string": "euler",
         "scheduler_string": "simple",
-        "positive": "Young european woman, brunette pony tail, blue eyes, eye shadow, youthful early-twenties appearance, smooth unlined skin, and subtle muted red lipstick.  Medium three-quarter shot of this woman standing   both arms raised loosely overhead, wrists crossed, legs apart, easy smile, cleavage, medium sized breasts    Her expression is calm, composed, and lifelike, with a subtle closed-mouth half-smile, relaxed eyelids, and an attentive gaze toward the camera with soft eye catchlights. Wide camera distance with empty headroom above her head and well-proportioned anatomy from head to mid-thigh.  Wearing a   Bridal lingerie with lace, satin, and garters, stockings, rendered with realistic fabric weave, stitched seams, and natural tension folds.  Place her in a midnight velvet suite: a moody, deep navy and silver boudoir with heavy velvet textures,   glamorous photo of digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed. with subtle rim light separating her silhouette from the fog, sharp focus on the subject.",
+        "positive": "cartoon character of a young man european short curly brown hair - wearing gym shorts and muscle vest labelled \"20 TODAY\" holding a set of weights above his head. A little white dog sits and looks up at him",
         "negative": "",
         "seed_value": 42,
-        "width": 960,
-        "height": 1472,
+        "width": 1216,
+        "height": 1216,
         "lossless_webp": true,
         "quality_jpeg_or_webp": 100,
         "flnm_postfix": ""

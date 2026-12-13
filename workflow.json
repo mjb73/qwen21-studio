@@ -106,7 +106,7 @@
         }
       ],
       "widgets_values": [
-        "Krea2Izayoi_T1_175205_2465step.safetensors",
+        "RapunzelsTangledAdventure_K2_0.16.safetensors",
         0.4,
         0.4
       ]
@@ -132,7 +132,7 @@
       ],
       "widgets_values": [
         false,
-        "Young european woman, brunette pony tail, blue eyes, eye shadow, youthful early-twenties appearance, smooth unlined skin, and subtle muted red lipstick.  Medium three-quarter shot of this woman standing   both arms raised loosely overhead, wrists crossed, legs apart, easy smile, cleavage, medium sized breasts    Her expression is calm, composed, and lifelike, with a subtle closed-mouth half-smile, relaxed eyelids, and an attentive gaze toward the camera with soft eye catchlights. Wide camera distance with empty headroom above her head and well-proportioned anatomy from head to mid-thigh.  Wearing a   Bridal lingerie with lace, satin, and garters, stockings, rendered with realistic fabric weave, stitched seams, and natural tension folds.  Place her in a midnight velvet suite: a moody, deep navy and silver boudoir with heavy velvet textures,   glamorous photo of digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed. with subtle rim light separating her silhouette from the fog, sharp focus on the subject."
+        "cartoon character of a young man european short curly brown hair - wearing gym shorts and muscle vest labelled \"20 TODAY\" holding a set of weights above his head. A little white dog sits and looks up at him"
       ]
     },
     {
@@ -225,8 +225,8 @@
         }
       ],
       "widgets_values": [
-        960,
-        1472,
+        1216,
+        1216,
         1
       ]
     },
@@ -323,18 +323,18 @@
       ],
       "outputs": [],
       "widgets_values": [
-        "20261206_Young-european-woman-brunette-pony-tail-",
+        "20261213_cartoon-character-of-a-young-man-europea",
         "png",
         8,
         1.0,
         "krea2_turbo_fp8_scaled.safetensors",
         "euler",
         "simple",
-        "Young european woman, brunette pony tail, blue eyes, eye shadow, youthful early-twenties appearance, smooth unlined skin, and subtle muted red lipstick.  Medium three-quarter shot of this woman standing   both arms raised loosely overhead, wrists crossed, legs apart, easy smile, cleavage, medium sized breasts    Her expression is calm, composed, and lifelike, with a subtle closed-mouth half-smile, relaxed eyelids, and an attentive gaze toward the camera with soft eye catchlights. Wide camera distance with empty headroom above her head and well-proportioned anatomy from head to mid-thigh.  Wearing a   Bridal lingerie with lace, satin, and garters, stockings, rendered with realistic fabric weave, stitched seams, and natural tension folds.  Place her in a midnight velvet suite: a moody, deep navy and silver boudoir with heavy velvet textures,   glamorous photo of digital painting, soft airbrushed, cold desaturated palette, diffuse overcast light, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed. with subtle rim light separating her silhouette from the fog, sharp focus on the subject.",
+        "cartoon character of a young man european short curly brown hair - wearing gym shorts and muscle vest labelled \"20 TODAY\" holding a set of weights above his head. A little white dog sits and looks up at him",
         "",
         42,
-        960,
-        1472,
+        1216,
+        1216,
         true,
         100,
         ""
