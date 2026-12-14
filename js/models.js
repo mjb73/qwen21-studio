@@ -7,10 +7,10 @@
  * them back and the server writes config.json (plus the presets/lists the rest of the app reads).
  */
 
-import * as state from "./state-v2.js?v=x54";
-import { mutableState } from "./state-v2.js?v=x54";
-import { fetchRegistry, saveRegistry, detectComfy, fetchConfig } from "./api.js?v=x54";
-import { showToast, fillSelect, fillModelSelect } from "./ui.js?v=x54";
+import * as state from "./state-v2.js?v=x55";
+import { mutableState } from "./state-v2.js?v=x55";
+import { fetchRegistry, saveRegistry, detectComfy, fetchConfig } from "./api.js?v=x55";
+import { showToast, fillSelect, fillModelSelect } from "./ui.js?v=x55";
 
 let reg = null;          // last /api/registry payload
 let dirty = false;       // unsaved edits exist

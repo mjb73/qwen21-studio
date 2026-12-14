@@ -301,11 +301,41 @@ def _guess_encoder_type(unet_name):
     return ""
 
 
+# Extra keys a family preset carries that a registry entry has no field for: the SFT negative
+# prompt, the skip-layer-guidance block, the text-only flag and the notes. The registry names the
+# files and the sampling numbers, so those still win.
+FAMILY_ONLY_KEYS = ("negative", "slg", "text_only", "lora_note", "note")
+
+
+def family_preset(unet_name):
+    """The hand-written family preset for a model file, matched on its name (or {})."""
+    name_lower = (unet_name or "").lower()
+    if "qwen_image_2.1" in name_lower or "qwen-image-2.1" in name_lower:
+        key = "qwen21"
+    elif "moss" in name_lower:
+        key = "moss_image"
+    elif "z_anime" in name_lower or "z-anime" in name_lower:
+        key = "z_anime"
+    elif "z_image" in name_lower or "z-image" in name_lower:
+        key = "z_image_turbo"
+    elif "moody" in name_lower and "krea" in name_lower:
+        key = "krea2_moody"
+    elif "krea" in name_lower:
+        key = "krea2_turbo"
+    elif "jibmixernie" in name_lower or "jib_mix_ernie" in name_lower:
+        key = "jibMixErnie"
+    elif "ernie" in name_lower:
+        key = "ernie"
+    else:
+        return {}
+    return PRESETS.get(key) or {}
+
+
 def registry_entry_preset(entry):
     """A registry entry as the preset dict the generate path already understands."""
     unet = entry.get("unet") or ""
     loader = entry.get("loader") or ("UnetLoaderGGUF" if unet.lower().endswith(".gguf") else "UNETLoader")
-    return {
+    preset = {
         "unet_name": unet,
         "unet_loader": loader,
         "clip_name": entry.get("text_encoder", ""),
@@ -325,6 +355,12 @@ def registry_entry_preset(entry):
         "lora2_strength": entry.get("lora2_strength", 0.0) or 0.0,
         "registry_name": entry.get("name") or unet,
     }
+    # Fold in what the registry has no field for, so the family's negative prompt and flags survive
+    # the registry override (MOSS-Image used to run with an empty negative for this reason).
+    for key in FAMILY_ONLY_KEYS:
+        if key not in preset and key in family_preset(unet):
+            preset[key] = family_preset(unet)[key]
+    return preset
 
 
 def registry_file_exists(kind, name):
@@ -679,26 +715,7 @@ def get_preset(unet_name):
         result["loras"] = loras
         return result
 
-    if "qwen_image_2.1" in name_lower or "qwen-image-2.1" in name_lower:
-        p = PRESETS.get("qwen21")
-    elif "moss" in name_lower:
-        p = PRESETS.get("moss_image")
-    elif "z_anime" in name_lower or "z-anime" in name_lower:
-        p = PRESETS.get("z_anime")
-    elif "z_image" in name_lower or "z-image" in name_lower:
-        p = PRESETS.get("z_image_turbo")
-    elif "moody" in name_lower and "krea" in name_lower:
-        # The Krea-2 merge runs with the abliterated Qwen3-VL-4B encoder; stock turbo keeps
-        # the stock encoder. Matched before the generic "krea" rule on purpose.
-        p = PRESETS.get("krea2_moody")
-    elif "krea" in name_lower:
-        p = PRESETS.get("krea2_turbo")
-    elif "jibmixernie" in name_lower or "jib_mix_ernie" in name_lower:
-        p = PRESETS.get("jibMixErnie")
-    elif "ernie" in name_lower:
-        p = PRESETS.get("ernie")
-    else:
-        return {"loras": loras}
+    p = family_preset(unet_name) or None
     if not p:
         return {"loras": loras}
 

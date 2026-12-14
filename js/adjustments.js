@@ -16,7 +16,7 @@
  * hidden ones otherwise, and unticking hides them (they stay in the stack — nothing is deleted).
  */
 
-import { showToast } from "./ui.js?v=x54";
+import { showToast } from "./ui.js?v=x55";
 
 const LABEL = { vibrance: "Vibrance", curves: "Curves" };
 const TIMEOUT_MS = 45000;

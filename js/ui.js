@@ -1,11 +1,11 @@
 /* ui.js — helper functions (toast, autoResizeTextarea, bindRange, cursor glow, tab switching, etc.) */
 
-import * as state from "./state-v2.js?v=x54";
-import { mutableState } from "./state-v2.js?v=x54";
-import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x54";
-import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims } from "./dimensions.js?v=x54";
-import { updateDimensionVisibility } from "./dimensions.js?v=x54";
-import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x54";
+import * as state from "./state-v2.js?v=x55";
+import { mutableState } from "./state-v2.js?v=x55";
+import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x55";
+import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims } from "./dimensions.js?v=x55";
+import { updateDimensionVisibility } from "./dimensions.js?v=x55";
+import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x55";
 
 export { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, updateDimensionVisibility, snapI2IDims };
 
@@ -64,54 +64,113 @@ export function fillModelSelect(sel, info, fallbackNames) {
   });
 }
 
-export function populateProfileSelect(profiles) {
+/** True when a profile is meant for this model file (a profile with no `models` list applies to all). */
+export function profileApplies(p, unet) {
+  const scope = p && p.models;
+  if (!scope || !scope.length) return true;
+  const name = String(unet || "").toLowerCase();
+  return scope.some(s => name.includes(String(s).toLowerCase()));
+}
+
+/**
+ * Build the Sampling Profile list for one model. Profiles may carry `models` (a list of name
+ * fragments), so a family's fast/quality pair only shows up for that family — MOSS-Image's
+ * 4-step adapter must never be offered beside the Qwen numbers, or the two get mixed.
+ */
+export function populateProfileSelect(profiles, unet) {
   const sel = state.promptProfile;
   if (!sel) return;
+  const chosen = sel.value;
   sel.innerHTML = "";
   const custom = document.createElement("option");
   custom.value = "custom";
   custom.textContent = "Custom";
   sel.appendChild(custom);
   for (const [key, p] of Object.entries(profiles || {})) {
+    if (!profileApplies(p, unet)) continue;
     const opt = document.createElement("option");
     opt.value = key;
     opt.textContent = p.label || key;
     if (p.note) opt.title = p.note;
     sel.appendChild(opt);
   }
-  sel.value = "custom";
+  // Keep the user's choice when it survived the model change, else fall back to Custom.
+  sel.value = [...sel.options].some(o => o.value === chosen) ? chosen : "custom";
 }
 
-/** Apply a named sampling profile to the Prompt tab's four sampling fields. */
+/**
+ * Apply a named sampling profile: sampler, scheduler, steps and CFG together, plus the profile's
+ * LoRA when it names one — the MOSS fast/quality pair differs by the DMD adapter as much as by the
+ * step count, and loading one without the other is what smudges the picture.
+ */
 export function applyProfile(key) {
   const profiles = mutableState.config?.profiles || {};
   const p = profiles[key];
   if (!p) return false;
-  if (state.promptSampler && p.sampler) state.promptSampler.value = p.sampler;
-  if (state.promptScheduler && p.scheduler) state.promptScheduler.value = p.scheduler;
+  const touched = [];
+  if (state.promptSampler && p.sampler) { state.promptSampler.value = p.sampler; touched.push(state.promptSampler); }
+  if (state.promptScheduler && p.scheduler) { state.promptScheduler.value = p.scheduler; touched.push(state.promptScheduler); }
   if (state.promptSteps && p.steps != null) {
     state.promptSteps.value = p.steps;
     state.promptStepsVal.textContent = p.steps;
+    touched.push(state.promptSteps);
   }
   if (state.promptCFG && p.cfg != null) {
     state.promptCFG.value = p.cfg;
     state.promptCFGVal.textContent = p.cfg;
+    touched.push(state.promptCFG);
   }
+  // A LoRA the model's list does not offer is left alone rather than selected blind: ComfyUI
+  // rejects an unknown name and the whole render fails.
+  if (state.lora1Name && p.lora1_name !== undefined) {
+    const available = [...state.lora1Name.options].map(o => o.value);
+    if (available.includes(p.lora1_name)) {
+      state.lora1Name.value = p.lora1_name;
+      touched.push(state.lora1Name);
+      if (p.lora1_strength != null) {
+        state.lora1Strength.value = p.lora1_strength;
+        state.lora1StrengthVal.textContent = p.lora1_strength;
+        touched.push(state.lora1Strength);
+      }
+    }
+  }
+  if (state.lora2Name && p.lora2_name !== undefined) {
+    const available = [...state.lora2Name.options].map(o => o.value);
+    if (available.includes(p.lora2_name)) {
+      state.lora2Name.value = p.lora2_name;
+      touched.push(state.lora2Name);
+      if (p.lora2_strength != null) {
+        state.lora2Strength.value = p.lora2_strength;
+        state.lora2StrengthVal.textContent = p.lora2_strength;
+        touched.push(state.lora2Strength);
+      }
+    }
+  }
+  if (state.promptProfile) state.promptProfile.value = key;
+  // The writes above are programmatic, so nothing fires on its own: auto-save and the setup
+  // summary listen for these events.
+  touched.forEach(el => el.dispatchEvent(new Event("input", { bubbles: true })));
+  touched.forEach(el => el.dispatchEvent(new Event("change", { bubbles: true })));
   return true;
 }
 
-/** Which profile, if any, matches the current sampler/scheduler/steps/CFG. */
+/** Which profile, if any, matches the current sampler/scheduler/steps/CFG (and LoRA, when set). */
 export function detectProfile() {
   const profiles = mutableState.config?.profiles || {};
+  const unet = state.unetName?.value;
   const cur = {
     sampler: state.promptSampler?.value,
     scheduler: state.promptScheduler?.value,
     steps: Number(state.promptSteps?.value),
     cfg: Number(state.promptCFG?.value),
+    lora1: state.lora1Name?.value,
   };
   for (const [key, p] of Object.entries(profiles)) {
+    if (!profileApplies(p, unet)) continue;
     if (p.sampler === cur.sampler && p.scheduler === cur.scheduler &&
         Number(p.steps) === cur.steps && Number(p.cfg) === cur.cfg) {
+      // Only profiles that name a LoRA care which one is loaded; the rest describe sampling alone.
+      if (p.lora1_name !== undefined && p.lora1_name !== cur.lora1) continue;
       return key;
     }
   }

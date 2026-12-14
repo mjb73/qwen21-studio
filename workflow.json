@@ -22,7 +22,7 @@
         }
       ],
       "widgets_values": [
-        "krea2_turbo_fp8_scaled.safetensors",
+        "moss_image_sft_int8_convrot.safetensors",
         "default"
       ]
     },
@@ -46,8 +46,8 @@
         }
       ],
       "widgets_values": [
-        "qwen3vl_4b_fp8_scaled.safetensors",
-        "krea2",
+        "qwen3.5_9b_w4a8_gptq.safetensors",
+        "moss_image",
         "default"
       ]
     },
@@ -71,15 +71,15 @@
         }
       ],
       "widgets_values": [
-        "qwen_image_vae.safetensors"
+        "flux2-vae_small.safetensors"
       ]
     },
     {
-      "id": 4,
+      "id": 12,
       "type": "LoraLoader",
       "pos": [
         40,
-        440
+        620
       ],
       "size": [
         320,
@@ -106,9 +106,9 @@
         }
       ],
       "widgets_values": [
-        "RapunzelsTangledAdventure_K2_0.16.safetensors",
-        0.4,
-        0.4
+        "moss/moss-cute-anime.safetensors",
+        0.0,
+        0.0
       ]
     },
     {
@@ -132,12 +132,12 @@
       ],
       "widgets_values": [
         false,
-        "cartoon character of a young man european short curly brown hair - wearing gym shorts and muscle vest labelled \"20 TODAY\" holding a set of weights above his head. A little white dog sits and looks up at him"
+        "half body portrait of a European woman in her mid twenties, fair skin with neutral undertones and a smooth matte finish, oval face with a soft defined jaw and gently pointed chin, moderately high cheekbones, straight nose with a slight upward tilt, medium pink lips with a fuller lower lip, natural medium-thick dark brown eyebrows with an arched line, almond eyes with muted soft brown irises in a neutral tone and medium-length dark lashes, dark brown hair cropped to a very short buzz cut, fine and straight in texture with no parting and left unstyled. shoulders included white crop top, medium sized breasts"
       ]
     },
     {
       "id": 6,
-      "type": "DoubleClipTextEncode",
+      "type": "CLIPTextEncode",
       "pos": [
         800,
         40
@@ -150,39 +150,22 @@
         {
           "name": "clip",
           "type": "CLIP"
-        },
-        {
-          "name": "positive_prompt",
-          "type": "STRING"
-        },
-        {
-          "name": "negative_prompt",
-          "type": "STRING"
         }
       ],
       "outputs": [
         {
-          "name": "Positive Conditioning",
-          "type": "CONDITIONING"
-        },
-        {
-          "name": "Negative Conditioning",
-          "type": "CONDITIONING"
-        },
-        {
-          "name": "Positive Prompt",
-          "type": "STRING"
-        },
-        {
-          "name": "Negative Prompt",
-          "type": "STRING"
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": []
         }
       ],
-      "widgets_values": []
+      "widgets_values": [
+        "half body portrait of a European woman in her mid twenties, fair skin with neutral undertones and a smooth matte finish, oval face with a soft defined jaw and gently pointed chin, moderately high cheekbones, straight nose with a slight upward tilt, medium pink lips with a fuller lower lip, natural medium-thick dark brown eyebrows with an arched line, almond eyes with muted soft brown irises in a neutral tone and medium-length dark lashes, dark brown hair cropped to a very short buzz cut, fine and straight in texture with no parting and left unstyled. shoulders included white crop top, medium sized breasts"
+      ]
     },
     {
       "id": 7,
-      "type": "ConditioningZeroOut",
+      "type": "CLIPTextEncode",
       "pos": [
         1180,
         40
@@ -193,21 +176,24 @@
       ],
       "inputs": [
         {
-          "name": "conditioning",
-          "type": "CONDITIONING"
+          "name": "clip",
+          "type": "CLIP"
         }
       ],
       "outputs": [
         {
           "name": "CONDITIONING",
-          "type": "CONDITIONING"
+          "type": "CONDITIONING",
+          "links": []
         }
       ],
-      "widgets_values": []
+      "widgets_values": [
+        "nsfw, worst quality, bad anatomy, watermark, jpeg artifact"
+      ]
     },
     {
       "id": 8,
-      "type": "EmptyLatentImage",
+      "type": "EmptyFlux2LatentImage",
       "pos": [
         420,
         300
@@ -225,8 +211,8 @@
         }
       ],
       "widgets_values": [
-        1216,
-        1216,
+        960,
+        960,
         1
       ]
     },
@@ -268,9 +254,9 @@
       "widgets_values": [
         42,
         "fixed",
-        8,
-        1.0,
-        "euler",
+        25,
+        2.5,
+        "er_sde",
         "simple",
         1.0
       ]
@@ -323,18 +309,18 @@
       ],
       "outputs": [],
       "widgets_values": [
-        "20261213_cartoon-character-of-a-young-man-europea",
+        "20261213_half-body-portrait-of-a-European-woman-i",
         "png",
-        8,
-        1.0,
-        "krea2_turbo_fp8_scaled.safetensors",
-        "euler",
+        25,
+        2.5,
+        "moss_image_sft_int8_convrot.safetensors",
+        "er_sde",
         "simple",
-        "cartoon character of a young man european short curly brown hair - wearing gym shorts and muscle vest labelled \"20 TODAY\" holding a set of weights above his head. A little white dog sits and looks up at him",
+        "half body portrait of a European woman in her mid twenties, fair skin with neutral undertones and a smooth matte finish, oval face with a soft defined jaw and gently pointed chin, moderately high cheekbones, straight nose with a slight upward tilt, medium pink lips with a fuller lower lip, natural medium-thick dark brown eyebrows with an arched line, almond eyes with muted soft brown irises in a neutral tone and medium-length dark lashes, dark brown hair cropped to a very short buzz cut, fine and straight in texture with no parting and left unstyled. shoulders included white crop top, medium sized breasts",
         "",
         42,
-        1216,
-        1216,
+        960,
+        960,
         true,
         100,
         ""

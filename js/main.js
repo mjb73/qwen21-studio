@@ -1,19 +1,19 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x54";
-import { mutableState } from "./state-v2.js?v=x54";
-import * as api from "./api.js?v=x54";
-import * as ui from "./ui.js?v=x54";
-import * as generate from "./generate.js?v=x54";
-import { MAX_SEED } from "./constants.js?v=x54";
-import { initQwenTemplates } from "./qwen-templates.js?v=x54";
-import { setOutputMode } from "./animation.js?v=x54";
-import * as cropper from "./cropper.js?v=x54";
-import * as defaults from "./defaults.js?v=x54";
-import * as models from "./models.js?v=x54";
-import * as postprocess from "./postprocess.js?v=x54";
-import { initBridge, sendRender } from "./bridge.js?v=x54";
-import { initAdjustments } from "./adjustments.js?v=x54";
+import * as state from "./state-v2.js?v=x55";
+import { mutableState } from "./state-v2.js?v=x55";
+import * as api from "./api.js?v=x55";
+import * as ui from "./ui.js?v=x55";
+import * as generate from "./generate.js?v=x55";
+import { MAX_SEED } from "./constants.js?v=x55";
+import { initQwenTemplates } from "./qwen-templates.js?v=x55";
+import { setOutputMode } from "./animation.js?v=x55";
+import * as cropper from "./cropper.js?v=x55";
+import * as defaults from "./defaults.js?v=x55";
+import * as models from "./models.js?v=x55";
+import * as postprocess from "./postprocess.js?v=x55";
+import { initBridge, sendRender } from "./bridge.js?v=x55";
+import { initAdjustments } from "./adjustments.js?v=x55";
 
 /**
  * A finite number from a field, or the fallback.
@@ -109,7 +109,7 @@ api.fetchConfig()
     ui.populateSelects(data);
     ui.populateDefaultsSelects(data);
     ui.populatePromptSelects(data);
-    ui.populateProfileSelect(data.profiles);
+    ui.populateProfileSelect(data.profiles, state.unetName?.value);
     // Defaults' per-model sub-tabs are built from the registry, not from the HTML.
     models.seedDefaultsTabs(data);
     // Pre-populate prompt fields for the current (T2I) mode
@@ -134,6 +134,10 @@ api.fetchConfig()
     ui.applyPreset(state.unetName.value).then(() => {
       updateModelDependentUi();
       generate.renderRefStrip();
+      // The profile list is per model (a family may ship its own fast/quality pair) and the
+      // select starts from whatever the loaded settings actually match.
+      ui.populateProfileSelect(mutableState.config?.profiles, state.unetName.value);
+      if (state.promptProfile) state.promptProfile.value = ui.detectProfile();
     });
     // Auto-save can only be armed now: until this point the fields still hold
     // the bare HTML defaults, and listening earlier would persist those over
@@ -283,6 +287,10 @@ state.unetName.addEventListener("change", () => {
         // layers nobody will receive.
         generate.renderRefStrip();
         updateModelDependentUi();
+        // Sampling profiles can be scoped to a family (MOSS-Image's fast/quality pair), so the
+        // list is rebuilt per model and the select re-detected from the values just loaded.
+        ui.populateProfileSelect(mutableState.config?.profiles, unet);
+        if (state.promptProfile) state.promptProfile.value = ui.detectProfile();
         updateGenSetupSummary();
       });
     })
