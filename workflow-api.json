@@ -3,76 +3,63 @@
     "1": {
       "class_type": "UNETLoader",
       "inputs": {
-        "unet_name": "moss_image_sft_int8_convrot.safetensors",
+        "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
         "weight_dtype": "default"
       }
     },
     "2": {
       "class_type": "CLIPLoader",
       "inputs": {
-        "clip_name": "qwen3.5_9b_w4a8_gptq.safetensors",
-        "type": "moss_image",
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
         "device": "default"
       }
     },
     "3": {
       "class_type": "VAELoader",
       "inputs": {
-        "vae_name": "flux2-vae_small.safetensors"
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
       }
     },
     "5": {
       "class_type": "HashTextClipboard",
       "inputs": {
         "use_clipboard": false,
-        "manual_text": "half body portrait of a European woman in her mid twenties, fair skin with neutral undertones and a smooth matte finish, oval face with a soft defined jaw and gently pointed chin, moderately high cheekbones, straight nose with a slight upward tilt, medium pink lips with a fuller lower lip, natural medium-thick dark brown eyebrows with an arched line, almond eyes with muted soft brown irises in a neutral tone and medium-length dark lashes, dark brown hair cropped to a very short buzz cut, fine and straight in texture with no parting and left unstyled. shoulders included white crop top, medium sized breasts"
+        "manual_text": "a red fox sitting in a snowy forest at sunrise, detailed fur, natural light"
       }
     },
-    "12": {
-      "class_type": "LoraLoader",
+    "6": {
+      "class_type": "TextEncodeQwenImage21",
       "inputs": {
-        "lora_name": "moss/moss-cute-anime.safetensors",
-        "strength_model": 0.0,
-        "strength_clip": 0.0,
+        "clip": [
+          "2",
+          0
+        ],
+        "prompt": [
+          "5",
+          0
+        ],
+        "negative_prompt": "",
+        "resolution": 0
+      }
+    },
+    "8": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 512,
+        "height": 512,
+        "batch_size": 1
+      }
+    },
+    "16": {
+      "class_type": "QwenImage21Cache",
+      "inputs": {
         "model": [
           "1",
           0
         ],
-        "clip": [
-          "2",
-          0
-        ]
-      }
-    },
-    "6": {
-      "class_type": "CLIPTextEncode",
-      "inputs": {
-        "clip": [
-          "12",
-          1
-        ],
-        "text": [
-          "5",
-          0
-        ]
-      }
-    },
-    "7": {
-      "class_type": "CLIPTextEncode",
-      "inputs": {
-        "clip": [
-          "12",
-          1
-        ],
-        "text": "nsfw, worst quality, bad anatomy, watermark, jpeg artifact"
-      }
-    },
-    "8": {
-      "class_type": "EmptyFlux2LatentImage",
-      "inputs": {
-        "width": 960,
-        "height": 960,
-        "batch_size": 1
+        "device": "auto",
+        "dtype": "default"
       }
     },
     "9": {
@@ -80,13 +67,13 @@
       "inputs": {
         "seed": 42,
         "control_after_generate": "fixed",
-        "steps": 25,
-        "cfg": 2.5,
-        "sampler_name": "er_sde",
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler_name": "euler",
         "scheduler": "simple",
         "denoise": 1.0,
         "model": [
-          "12",
+          "16",
           0
         ],
         "positive": [
@@ -94,8 +81,8 @@
           0
         ],
         "negative": [
-          "7",
-          0
+          "6",
+          1
         ],
         "latent_image": [
           "8",
@@ -123,18 +110,18 @@
           "10",
           0
         ],
-        "filename_prefix": "20261213_half-body-portrait-of-a-European-woman-i",
+        "filename_prefix": "20261229_a-red-fox-sitting-in-a-snowy-forest-at-s",
         "extension": "png",
-        "steps": 25,
-        "cfg": 2.5,
-        "modelname_string": "moss_image_sft_int8_convrot.safetensors",
-        "sampler_name_string": "er_sde",
+        "steps": 8,
+        "cfg": 1.0,
+        "modelname_string": "qwen_image_2.1_int8_convrot.safetensors",
+        "sampler_name_string": "euler",
         "scheduler_string": "simple",
-        "positive": "half body portrait of a European woman in her mid twenties, fair skin with neutral undertones and a smooth matte finish, oval face with a soft defined jaw and gently pointed chin, moderately high cheekbones, straight nose with a slight upward tilt, medium pink lips with a fuller lower lip, natural medium-thick dark brown eyebrows with an arched line, almond eyes with muted soft brown irises in a neutral tone and medium-length dark lashes, dark brown hair cropped to a very short buzz cut, fine and straight in texture with no parting and left unstyled. shoulders included white crop top, medium sized breasts",
-        "negative": "nsfw, worst quality, bad anatomy, watermark, jpeg artifact",
+        "positive": "a red fox sitting in a snowy forest at sunrise, detailed fur, natural light",
+        "negative": "",
         "seed_value": 42,
-        "width": 960,
-        "height": 960,
+        "width": 512,
+        "height": 512,
         "lossless_webp": true,
         "quality_jpeg_or_webp": 100,
         "flnm_postfix": ""

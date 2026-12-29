@@ -22,7 +22,7 @@
         }
       ],
       "widgets_values": [
-        "moss_image_sft_int8_convrot.safetensors",
+        "qwen_image_2.1_int8_convrot.safetensors",
         "default"
       ]
     },
@@ -46,8 +46,8 @@
         }
       ],
       "widgets_values": [
-        "qwen3.5_9b_w4a8_gptq.safetensors",
-        "moss_image",
+        "qwen3vl_8b_int8_convrot.safetensors",
+        "qwen_image",
         "default"
       ]
     },
@@ -71,44 +71,7 @@
         }
       ],
       "widgets_values": [
-        "flux2-vae_small.safetensors"
-      ]
-    },
-    {
-      "id": 12,
-      "type": "LoraLoader",
-      "pos": [
-        40,
-        620
-      ],
-      "size": [
-        320,
-        160
-      ],
-      "inputs": [
-        {
-          "name": "model",
-          "type": "MODEL"
-        },
-        {
-          "name": "clip",
-          "type": "CLIP"
-        }
-      ],
-      "outputs": [
-        {
-          "name": "MODEL",
-          "type": "MODEL"
-        },
-        {
-          "name": "CLIP",
-          "type": "CLIP"
-        }
-      ],
-      "widgets_values": [
-        "moss/moss-cute-anime.safetensors",
-        0.0,
-        0.0
+        "qwen_image_2.1_vae_bf16.safetensors"
       ]
     },
     {
@@ -132,12 +95,12 @@
       ],
       "widgets_values": [
         false,
-        "half body portrait of a European woman in her mid twenties, fair skin with neutral undertones and a smooth matte finish, oval face with a soft defined jaw and gently pointed chin, moderately high cheekbones, straight nose with a slight upward tilt, medium pink lips with a fuller lower lip, natural medium-thick dark brown eyebrows with an arched line, almond eyes with muted soft brown irises in a neutral tone and medium-length dark lashes, dark brown hair cropped to a very short buzz cut, fine and straight in texture with no parting and left unstyled. shoulders included white crop top, medium sized breasts"
+        "a red fox sitting in a snowy forest at sunrise, detailed fur, natural light"
       ]
     },
     {
       "id": 6,
-      "type": "CLIPTextEncode",
+      "type": "TextEncodeQwenImage21",
       "pos": [
         800,
         40
@@ -150,22 +113,39 @@
         {
           "name": "clip",
           "type": "CLIP"
+        },
+        {
+          "name": "positive_prompt",
+          "type": "STRING"
+        },
+        {
+          "name": "negative_prompt",
+          "type": "STRING"
         }
       ],
       "outputs": [
         {
-          "name": "CONDITIONING",
-          "type": "CONDITIONING",
-          "links": []
+          "name": "Positive Conditioning",
+          "type": "CONDITIONING"
+        },
+        {
+          "name": "Negative Conditioning",
+          "type": "CONDITIONING"
+        },
+        {
+          "name": "Positive Prompt",
+          "type": "STRING"
+        },
+        {
+          "name": "Negative Prompt",
+          "type": "STRING"
         }
       ],
-      "widgets_values": [
-        "half body portrait of a European woman in her mid twenties, fair skin with neutral undertones and a smooth matte finish, oval face with a soft defined jaw and gently pointed chin, moderately high cheekbones, straight nose with a slight upward tilt, medium pink lips with a fuller lower lip, natural medium-thick dark brown eyebrows with an arched line, almond eyes with muted soft brown irises in a neutral tone and medium-length dark lashes, dark brown hair cropped to a very short buzz cut, fine and straight in texture with no parting and left unstyled. shoulders included white crop top, medium sized breasts"
-      ]
+      "widgets_values": []
     },
     {
       "id": 7,
-      "type": "CLIPTextEncode",
+      "type": "ConditioningZeroOut",
       "pos": [
         1180,
         40
@@ -176,24 +156,21 @@
       ],
       "inputs": [
         {
-          "name": "clip",
-          "type": "CLIP"
+          "name": "conditioning",
+          "type": "CONDITIONING"
         }
       ],
       "outputs": [
         {
           "name": "CONDITIONING",
-          "type": "CONDITIONING",
-          "links": []
+          "type": "CONDITIONING"
         }
       ],
-      "widgets_values": [
-        "nsfw, worst quality, bad anatomy, watermark, jpeg artifact"
-      ]
+      "widgets_values": []
     },
     {
       "id": 8,
-      "type": "EmptyFlux2LatentImage",
+      "type": "EmptyLatentImage",
       "pos": [
         420,
         300
@@ -211,8 +188,8 @@
         }
       ],
       "widgets_values": [
-        960,
-        960,
+        512,
+        512,
         1
       ]
     },
@@ -254,9 +231,9 @@
       "widgets_values": [
         42,
         "fixed",
-        25,
-        2.5,
-        "er_sde",
+        8,
+        1.0,
+        "euler",
         "simple",
         1.0
       ]
@@ -309,18 +286,18 @@
       ],
       "outputs": [],
       "widgets_values": [
-        "20261213_half-body-portrait-of-a-European-woman-i",
+        "20261229_a-red-fox-sitting-in-a-snowy-forest-at-s",
         "png",
-        25,
-        2.5,
-        "moss_image_sft_int8_convrot.safetensors",
-        "er_sde",
+        8,
+        1.0,
+        "qwen_image_2.1_int8_convrot.safetensors",
+        "euler",
         "simple",
-        "half body portrait of a European woman in her mid twenties, fair skin with neutral undertones and a smooth matte finish, oval face with a soft defined jaw and gently pointed chin, moderately high cheekbones, straight nose with a slight upward tilt, medium pink lips with a fuller lower lip, natural medium-thick dark brown eyebrows with an arched line, almond eyes with muted soft brown irises in a neutral tone and medium-length dark lashes, dark brown hair cropped to a very short buzz cut, fine and straight in texture with no parting and left unstyled. shoulders included white crop top, medium sized breasts",
+        "a red fox sitting in a snowy forest at sunrise, detailed fur, natural light",
         "",
         42,
-        960,
-        960,
+        512,
+        512,
         true,
         100,
         ""
