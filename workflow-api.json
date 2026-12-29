@@ -46,8 +46,8 @@
     "8": {
       "class_type": "EmptyLatentImage",
       "inputs": {
-        "width": 512,
-        "height": 512,
+        "width": 1224,
+        "height": 1224,
         "batch_size": 1
       }
     },
@@ -67,7 +67,7 @@
       "inputs": {
         "seed": 42,
         "control_after_generate": "fixed",
-        "steps": 8,
+        "steps": 20,
         "cfg": 1.0,
         "sampler_name": "euler",
         "scheduler": "simple",
@@ -112,7 +112,7 @@
         ],
         "filename_prefix": "20261229_a-red-fox-sitting-in-a-snowy-forest-at-s",
         "extension": "png",
-        "steps": 8,
+        "steps": 20,
         "cfg": 1.0,
         "modelname_string": "qwen_image_2.1_int8_convrot.safetensors",
         "sampler_name_string": "euler",
@@ -120,8 +120,8 @@
         "positive": "a red fox sitting in a snowy forest at sunrise, detailed fur, natural light",
         "negative": "",
         "seed_value": 42,
-        "width": 512,
-        "height": 512,
+        "width": 1224,
+        "height": 1224,
         "lossless_webp": true,
         "quality_jpeg_or_webp": 100,
         "flnm_postfix": ""

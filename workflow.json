@@ -188,8 +188,8 @@
         }
       ],
       "widgets_values": [
-        512,
-        512,
+        1224,
+        1224,
         1
       ]
     },
@@ -231,7 +231,7 @@
       "widgets_values": [
         42,
         "fixed",
-        8,
+        20,
         1.0,
         "euler",
         "simple",
@@ -288,7 +288,7 @@
       "widgets_values": [
         "20261229_a-red-fox-sitting-in-a-snowy-forest-at-s",
         "png",
-        8,
+        20,
         1.0,
         "qwen_image_2.1_int8_convrot.safetensors",
         "euler",
@@ -296,8 +296,8 @@
         "a red fox sitting in a snowy forest at sunrise, detailed fur, natural light",
         "",
         42,
-        512,
-        512,
+        1224,
+        1224,
         true,
         100,
         ""
