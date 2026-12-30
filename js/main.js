@@ -1,19 +1,19 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x55";
-import { mutableState } from "./state-v2.js?v=x55";
-import * as api from "./api.js?v=x55";
-import * as ui from "./ui.js?v=x55";
-import * as generate from "./generate.js?v=x55";
-import { MAX_SEED } from "./constants.js?v=x55";
-import { initQwenTemplates } from "./qwen-templates.js?v=x55";
-import { setOutputMode } from "./animation.js?v=x55";
-import * as cropper from "./cropper.js?v=x55";
-import * as defaults from "./defaults.js?v=x55";
-import * as models from "./models.js?v=x55";
-import * as postprocess from "./postprocess.js?v=x55";
-import { initBridge, sendRender } from "./bridge.js?v=x55";
-import { initAdjustments } from "./adjustments.js?v=x55";
+import * as state from "./state-v2.js?v=x56";
+import { mutableState } from "./state-v2.js?v=x56";
+import * as api from "./api.js?v=x56";
+import * as ui from "./ui.js?v=x56";
+import * as generate from "./generate.js?v=x56";
+import { MAX_SEED } from "./constants.js?v=x56";
+import { initQwenTemplates } from "./qwen-templates.js?v=x56";
+import { setOutputMode } from "./animation.js?v=x56";
+import * as cropper from "./cropper.js?v=x56";
+import * as defaults from "./defaults.js?v=x56";
+import * as models from "./models.js?v=x56";
+import * as postprocess from "./postprocess.js?v=x56";
+import { initBridge, sendRender } from "./bridge.js?v=x56";
+import { initAdjustments } from "./adjustments.js?v=x56";
 
 /**
  * A finite number from a field, or the fallback.

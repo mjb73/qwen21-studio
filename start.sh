@@ -11,7 +11,7 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
-PORT="${PORT:-7866}"
+PORT="${PORT:-7957}"
 
 PY="${PYTHON:-python3}"
 if [ ! -d ".venv" ]; then

@@ -75,6 +75,80 @@
       ]
     },
     {
+      "id": 4,
+      "type": "LoraLoader",
+      "pos": [
+        40,
+        440
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL"
+        },
+        {
+          "name": "clip",
+          "type": "CLIP"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL"
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP"
+        }
+      ],
+      "widgets_values": [
+        "qwen/GTA6-Qwen 2.1.safetensors",
+        0.3,
+        0.3
+      ]
+    },
+    {
+      "id": 12,
+      "type": "LoraLoader",
+      "pos": [
+        40,
+        620
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL"
+        },
+        {
+          "name": "clip",
+          "type": "CLIP"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL"
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP"
+        }
+      ],
+      "widgets_values": [
+        "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
+        0.1,
+        0.1
+      ]
+    },
+    {
       "id": 5,
       "type": "HashTextClipboard",
       "pos": [
@@ -95,7 +169,7 @@
       ],
       "widgets_values": [
         false,
-        "a red fox sitting in a snowy forest at sunrise, detailed fur, natural light"
+        "light plain grey background, close-up, woman wearing Cropped tank., 21 year old Pilar, Spanish, olive, warm undertones skin tone with dark brown hair in voluminous, shoulder-length waves with a side part. Eyes: deep warm brown with amber flecks., head level, direct gaze, shoulders square, mascara, eye makeup, subtle lipstick,35mm film photograph, bokeh, high fashion, opulent, high contrast, detailed, cinematic"
       ]
     },
     {
@@ -188,8 +262,8 @@
         }
       ],
       "widgets_values": [
-        1224,
-        1224,
+        960,
+        1472,
         1
       ]
     },
@@ -231,7 +305,7 @@
       "widgets_values": [
         42,
         "fixed",
-        20,
+        25,
         1.0,
         "euler",
         "simple",
@@ -286,18 +360,18 @@
       ],
       "outputs": [],
       "widgets_values": [
-        "20261229_a-red-fox-sitting-in-a-snowy-forest-at-s",
+        "20261229_light-plain-grey-background-close-up-wom",
         "png",
-        20,
+        25,
         1.0,
         "qwen_image_2.1_int8_convrot.safetensors",
         "euler",
         "simple",
-        "a red fox sitting in a snowy forest at sunrise, detailed fur, natural light",
+        "light plain grey background, close-up, woman wearing Cropped tank., 21 year old Pilar, Spanish, olive, warm undertones skin tone with dark brown hair in voluminous, shoulder-length waves with a side part. Eyes: deep warm brown with amber flecks., head level, direct gaze, shoulders square, mascara, eye makeup, subtle lipstick,35mm film photograph, bokeh, high fashion, opulent, high contrast, detailed, cinematic",
         "",
         42,
-        1224,
-        1224,
+        960,
+        1472,
         true,
         100,
         ""

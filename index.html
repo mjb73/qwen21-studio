@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ComfyUI Generator</title>
-  <link rel="stylesheet" href="/styles.css?v=x55">
+  <link rel="stylesheet" href="/styles.css?v=x56">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
 </head>
@@ -411,6 +411,13 @@
                 </label>
                 <button type="button" class="btn secondary adjust-add" id="adjustCurvesBtn"
                         title="Add a Curves layer above the active layer">Curves</button>
+              </div>
+              <div class="adjust-item">
+                <label class="adjust-check" title="Tick to finish every new picture with the Macro (warm backdrop + layered PSD beside the render)">
+                  <input type="checkbox" id="adjustMacroOn">
+                </label>
+                <button type="button" class="btn secondary adjust-add" id="adjustMacroBtn"
+                        title="Apply the Macro to the picture open in PhotoCraft and save its PSD">Macro</button>
               </div>
             </div>
           </div>
@@ -829,6 +836,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/js/main.js?v=x55"></script>
+  <script type="module" src="/js/main.js?v=x56"></script>
 </body>
 </html>

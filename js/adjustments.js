@@ -16,10 +16,10 @@
  * hidden ones otherwise, and unticking hides them (they stay in the stack — nothing is deleted).
  */
 
-import { showToast } from "./ui.js?v=x55";
+import { showToast } from "./ui.js?v=x56";
 
-const LABEL = { vibrance: "Vibrance", curves: "Curves" };
-const TIMEOUT_MS = 45000;
+const LABEL = { vibrance: "Vibrance", curves: "Curves", macro: "Macro" };
+const TIMEOUT_MS = 180000;
 
 const el = (id) => document.getElementById(id);
 
@@ -90,11 +90,11 @@ async function refresh(retries = 1) {
 /* ── Actions ───────────────────────────────────────────────────────────────────────────────── */
 function setBusy(on) {
   busy = on;
-  ["adjustVibranceBtn", "adjustCurvesBtn"].forEach((id) => {
+  ["adjustVibranceBtn", "adjustCurvesBtn", "adjustMacroBtn"].forEach((id) => {
     const b = el(id);
     if (b) { b.disabled = on; b.classList.toggle("busy", on); }
   });
-  ["adjustVibranceOn", "adjustCurvesOn"].forEach((id) => {
+  ["adjustVibranceOn", "adjustCurvesOn", "adjustMacroOn"].forEach((id) => {
     const c = el(id);
     if (c) c.disabled = on;
   });

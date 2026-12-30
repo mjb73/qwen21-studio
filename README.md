@@ -7,7 +7,7 @@ HTTP, so ComfyUI can be anywhere you can reach.
 It is the generation engine behind [PhotoCraft AI](https://github.com/mjb73/cutout-studio), but it
 runs on its own.
 
-    ./start.sh                  # http://127.0.0.1:7866
+    ./start.sh                  # http://127.0.0.1:7957
     PORT=9000 ./start.sh        # another port
 
 ## What it needs
