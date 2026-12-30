@@ -1,15 +1,15 @@
 /* generate.js — job queue logic, polling, generation workflow, image upload handling */
 
-import * as state from "./state-v2.js?v=x56";
-import { mutableState } from "./state-v2.js?v=x56";
+import * as state from "./state-v2.js?v=x58";
+import { mutableState } from "./state-v2.js?v=x58";
 import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x56";
 import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x56";
 import {
   showToast,
   abbreviateModel
-} from "./ui.js?v=x56";
+} from "./ui.js?v=x58";
 import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x56";
-import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x56";
+import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x58";
 import * as postprocess from "./postprocess.js?v=x56";
 import { isChainAutoPostProcess } from "./defaults.js?v=x56";
 
@@ -407,9 +407,19 @@ export function startPolling(jobId, prompt_id) {
           showToast(data.message || "Generation error", "error");
           finishJob(jobId, "error");
         } else if (data.queue) {
-          state.status.value = `Queued (${data.queue}) — ${attempts * 2}s elapsed`;
+          const qp = data.progress;
+          if (qp && qp.active && qp.max) {
+            state.status.value = `Step ${qp.value} of ${qp.max} — ${attempts * 2}s elapsed`;
+          } else {
+            state.status.value = `Queued (${data.queue}) — ${attempts * 2}s elapsed`;
+          }
         } else {
-          state.status.value = `Running — ${attempts * 2}s elapsed`;
+          // Live sampler step from ComfyUI's WebSocket (relayed by /api/status as `progress`):
+          // "Step 7 of 45" while sampling, plain elapsed time during load/encode/decode phases.
+          const pr = data.progress;
+          state.status.value = (pr && pr.active && pr.max)
+            ? `Step ${pr.value} of ${pr.max} — ${attempts * 2}s elapsed`
+            : `Running — ${attempts * 2}s elapsed`;
         }
       })
       .catch(() => {

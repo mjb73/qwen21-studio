@@ -24,6 +24,7 @@ export const mutableState = {
   // Layers named image 2, image 3 … that were not exported because the model takes one image only.
   ignoredRefLayers: [],
   detectedImageAR: null,
+  i2iArTouched: false,   // user typed/chose the I2I aspect ratio (keep it across PhotoCraft re-pulls)
 
   jobQueue: [],
   isProcessing: false,

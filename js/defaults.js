@@ -1,9 +1,9 @@
 /* defaults.js — defaults tab logic (sub-tabs, mode switching, save/reset) */
 
-import * as state from "./state-v2.js?v=x56";
-import { mutableState } from "./state-v2.js?v=x56";
+import * as state from "./state-v2.js?v=x58";
+import { mutableState } from "./state-v2.js?v=x58";
 import { fetchDefaults } from "./api.js?v=x56";
-import { showToast, bindRange, fillSelect } from "./ui.js?v=x56";
+import { showToast, bindRange, fillSelect } from "./ui.js?v=x58";
 
 export function getActiveDefaultsModel() {
   const active = document.querySelector("#defaultsModelTabs .sub-tab-btn.active");

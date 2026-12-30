@@ -136,20 +136,30 @@ export const QWEN_TEMPLATES = [
 ];
 
 /**
- * Wire the templates button + its menu. Opening is a plain toggle; picking an entry hands the text
- * to `onPick` and shuts the menu again, so the list is only on screen while it is being chosen from.
+ * Wire the templates button + its menu.
+ *
+ * Two lists share one menu: the fourteen built-in Qwen-Image 2.1 edit prompts (read-only), and
+ * the user's own saved prompts, which live on the server (prompt-templates.json beside server.py)
+ * so the standalone studio and the PhotoCraft AI copy see the same list. The bar at the top of
+ * the menu saves the current prompt box as a named template (same name updates it in place);
+ * clicking a saved entry loads it into the prompt box; the ✕ beside it deletes it (asks once on
+ * the button itself, no dialog). Opening is a plain toggle; picking an entry shuts the menu again.
  *
  * The menu is `position: fixed` and placed from the button's rect rather than absolute inside the
  * label row: the studio's panels clip their own overflow, and an absolutely positioned list would
  * be cut off at the prompt panel's edge.
  */
-export function initQwenTemplates({ btn, menu, onPick, onClose }) {
-  if (!btn || !menu) return { setVisible() {}, close() {}, isOpen: () => false };
+export function initQwenTemplates({ btn, menu, onPick, onClose, onPromptText, onNotice }) {
+  if (!btn || !menu) return { setVisible() {}, setBuiltinsVisible() {}, refresh() {}, close() {}, isOpen: () => false };
 
   let open = false;
   let rafId = 0;
   let timers = [];
   let ro = null;
+  let saved = [];
+  let builtinsVisible = true;
+  let armed = null;          // name of the template whose ✕ is armed
+  let armedTimer = null;
 
   // The list lives directly under <body>: inside the prompt panel it inherits that panel's
   // stacking context, and the sticky Generate bar (z 90) and pinned header (z 95) painted over it —
@@ -187,19 +197,16 @@ export function initQwenTemplates({ btn, menu, onPick, onClose }) {
     const r = btn.getBoundingClientRect();
     const gap = 4;
     const pad = 8;
-    // Below is the natural place, but a short window (or the button near the bottom edge) has more
-    // room above — and a list that hangs off the viewport cannot be picked from.
     const below = window.innerHeight - r.bottom - gap - pad;
     const above = r.top - gap - pad;
     const openUp = below < 180 && above > below;
-    const space = Math.max(120, Math.min(360, openUp ? above : below));
+    const space = Math.max(120, Math.min(380, openUp ? above : below));
     menu.style.maxHeight = space + "px";
-    const width = Math.min(Math.max(240, r.width + 40), window.innerWidth - 2 * pad);
+    const width = Math.min(Math.max(260, r.width + 80), window.innerWidth - 2 * pad);
     menu.style.width = width + "px";
     let left = r.right - width;
     left = Math.max(pad, Math.min(left, window.innerWidth - width - pad));
     menu.style.left = Math.round(left) + "px";
-    // Only now is the list's own height measurable: the top edge follows from it.
     const listHeight = Math.min(menu.scrollHeight, space);
     let top = openUp ? r.top - gap - listHeight : r.bottom + gap;
     top = Math.max(pad, Math.min(top, window.innerHeight - listHeight - pad));
@@ -210,6 +217,8 @@ export function initQwenTemplates({ btn, menu, onPick, onClose }) {
     open = true;
     menu.hidden = false;
     btn.setAttribute("aria-expanded", "true");
+    render();
+    refresh();
     place();
     rafId = requestAnimationFrame(follow);
     schedule();
@@ -219,25 +228,154 @@ export function initQwenTemplates({ btn, menu, onPick, onClose }) {
     if (!open) return;
     open = false;
     stopFollowing();
+    disarm();
     menu.hidden = true;
     btn.setAttribute("aria-expanded", "false");
     if (onClose) onClose();
   }
 
-  // The list is built once: 14 fixed entries, no re-render to go stale.
-  menu.innerHTML = QWEN_TEMPLATES.map(t => {
-    const title = `${t.n}. ${escapeHtml(t.title)}`;
-    return `<button type="button" class="tpl-item" role="option" data-n="${t.n}" ` +
-           `title="${escapeHtml(t.prompt)}">${title}</button>`;
-  }).join("");
+  function notice(msg, kind) {
+    if (onNotice) onNotice(msg, kind || "info");
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, c =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+
+  function disarm() {
+    if (armedTimer) clearTimeout(armedTimer);
+    armedTimer = null;
+    armed = null;
+  }
+
+  function render() {
+    const savedRows = saved.length
+      ? saved.map(t => {
+          const isArmed = armed === t.name;
+          return `<div class="tpl-row">` +
+            `<button type="button" class="tpl-item" role="option" data-saved="${escapeHtml(t.name)}" ` +
+            `title="${escapeHtml(t.prompt)}">${escapeHtml(t.name)}</button>` +
+            `<button type="button" class="tpl-del${isArmed ? " armed" : ""}" data-del="${escapeHtml(t.name)}" ` +
+            `title="${isArmed ? "Click again to delete" : "Delete this template"}">${isArmed ? "Delete?" : "✕"}</button>` +
+            `</div>`;
+        }).join("")
+      : `<div class="tpl-empty">No saved prompts yet — type a name above and press Save.</div>`;
+    const builtinRows = builtinsVisible
+      ? `<div class="tpl-head">Qwen-Image 2.1 built-ins</div>` +
+        QWEN_TEMPLATES.map(t =>
+          `<button type="button" class="tpl-item" role="option" data-n="${t.n}" ` +
+          `title="${escapeHtml(t.prompt)}">${t.n}. ${escapeHtml(t.title)}</button>`).join("")
+      : "";
+    menu.innerHTML =
+      `<div class="tpl-save">` +
+        `<input type="text" class="tpl-name" id="tplNameInput" maxlength="60" autocomplete="off" ` +
+        `spellcheck="false" placeholder="Template name…" aria-label="Template name">` +
+        `<button type="button" class="tpl-savebtn" id="tplSaveBtn" ` +
+        `title="Save the prompt box as a template (an existing name is updated)">Save</button>` +
+      `</div>` +
+      `<div class="tpl-list">` +
+        `<div class="tpl-head">Saved</div>${savedRows}` +
+        builtinRows +
+      `</div>`;
+  }
+
+  async function refresh() {
+    try {
+      const r = await fetch("/api/templates", { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json();
+      saved = Array.isArray(d.templates) ? d.templates : [];
+    } catch (e) { /* keep the last list; save/delete report their own errors */ }
+    if (open) {
+      const typed = menu.querySelector("#tplNameInput");
+      const keep = typed ? typed.value : "";
+      render();
+      const inp = menu.querySelector("#tplNameInput");
+      if (inp && keep) inp.value = keep;
+      place();
+    }
+  }
+
+  async function saveCurrent() {
+    const inp = menu.querySelector("#tplNameInput");
+    const name = (inp && inp.value || "").trim();
+    const prompt = (onPromptText ? onPromptText() : "").trim();
+    if (!name) { notice("Templates: type a name for the template first", "error"); if (inp) inp.focus(); return; }
+    if (!prompt) { notice("Templates: the prompt box is empty — nothing to save", "error"); return; }
+    try {
+      const r = await fetch("/api/templates", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, prompt }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || d.message || ("HTTP " + r.status));
+      saved = Array.isArray(d.templates) ? d.templates : saved;
+      if (inp) inp.value = "";
+      render();
+      place();
+      notice(`Template ${d.created ? "saved" : "updated"}: ${d.saved}`, "success");
+    } catch (e) {
+      notice("Template not saved: " + e.message, "error");
+    }
+  }
+
+  async function deleteTemplate(name) {
+    try {
+      const r = await fetch("/api/templates/delete", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || d.message || ("HTTP " + r.status));
+      saved = Array.isArray(d.templates) ? d.templates : saved;
+      disarm();
+      render();
+      place();
+      notice(`Template deleted: ${name}`, "success");
+    } catch (e) {
+      notice("Template not deleted: " + e.message, "error");
+    }
+  }
 
   menu.addEventListener("click", ev => {
+    // The list is re-rendered by save/delete, which detaches the clicked button before the click
+    // bubbles to the document-level "click outside closes the menu" listener — that listener would
+    // see a detached target and shut the menu (and disarm a pending delete). Keep our clicks here.
+    ev.stopPropagation();
+    const saveBtn = ev.target.closest && ev.target.closest("#tplSaveBtn");
+    if (saveBtn) { saveCurrent(); return; }
+    const del = ev.target.closest && ev.target.closest(".tpl-del");
+    if (del) {
+      const name = del.dataset.del;
+      if (armed === name) { deleteTemplate(name); return; }
+      disarm();
+      armed = name;
+      render();
+      place();
+      armedTimer = setTimeout(() => { disarm(); if (open) { render(); place(); } }, 3000);
+      return;
+    }
     const item = ev.target.closest && ev.target.closest(".tpl-item");
     if (!item) return;
+    if (item.dataset.saved != null) {
+      const tpl = saved.find(t => t.name === item.dataset.saved);
+      if (!tpl) return;
+      close();
+      onPick({ title: tpl.name, prompt: tpl.prompt, saved: true });
+      return;
+    }
     const tpl = QWEN_TEMPLATES.find(t => String(t.n) === item.dataset.n);
     if (!tpl) return;
     close();
     onPick(tpl);
+  });
+
+  menu.addEventListener("keydown", ev => {
+    if (ev.key === "Enter" && ev.target && ev.target.id === "tplNameInput") {
+      ev.preventDefault();
+      saveCurrent();
+    }
   });
 
   btn.addEventListener("click", ev => {
@@ -258,7 +396,6 @@ export function initQwenTemplates({ btn, menu, onPick, onClose }) {
       btn.focus();
     }
   });
-  // A fixed list cannot follow a scrolling panel: close instead of drifting away from the button.
   window.addEventListener("scroll", () => close(), true);
   window.addEventListener("resize", () => close());
 
@@ -267,12 +404,12 @@ export function initQwenTemplates({ btn, menu, onPick, onClose }) {
       btn.hidden = !on;
       if (!on) close();
     },
+    setBuiltinsVisible(on) {
+      builtinsVisible = !!on;
+      if (open) { render(); place(); }
+    },
+    refresh,
     close,
     isOpen: () => open,
   };
-}
-
-function escapeHtml(s) {
-  return String(s == null ? "" : s).replace(/[&<>"]/g, c =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }

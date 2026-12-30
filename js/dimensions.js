@@ -1,7 +1,7 @@
 /* dimensions.js — aspect ratio parsing, dimension calculation, I2I dimension updates */
 
-import * as state from "./state-v2.js?v=x56";
-import { mutableState } from "./state-v2.js?v=x56";
+import * as state from "./state-v2.js?v=x58";
+import { mutableState } from "./state-v2.js?v=x58";
 import { calcDimensionsApi } from "./api.js?v=x56";
 
 export function parseAspectRatio(arStr) {
@@ -71,21 +71,30 @@ export function recalcDimensions() {
     });
 }
 
+export function i2iAspectMatchesSource(arStr) {
+  const det = mutableState.detectedImageAR;
+  if (!det) return false;
+  const ar = parseAspectRatio(arStr);
+  return ar > 0 && Math.abs(ar - det) / det <= 0.01;
+}
+
 export function updateI2IDimensions() {
   if (!mutableState.detectedImageAR || state.generationMode.value !== "I2I") return;
   const mp = parseFloat(state.mpInput.value) || 1.0;
   const srcSize = mutableState.sourceImageSize;
   const srcMP = srcSize ? (srcSize[0] * srcSize[1]) / 1e6 : 0;
-  // Same rule main.js submits with: a source at its own megapixel count renders at its own
-  // pixels (Direct), everything else at MP + detected AR. Showing only the MP+AR number made
-  // this line disagree with the queue card on every Direct render (896×1472 here, 900×1500
-  // or the snapped 896×1504 in the job).
+  // The I2I canvas follows the aspect-ratio field, not the source: a source at its own
+  // megapixel count AND its own ratio renders at its own pixels (Direct); any other ratio
+  // or size is MP + chosen AR (the server centre-crops the input to that ratio, never squashes).
+  const arStr = state.arInput.value || "9:16";
+  const ar = parseAspectRatio(arStr);
+  const sameAR = i2iAspectMatchesSource(arStr);
   let w, h, exact = false;
-  if (srcSize && srcMP > 0 && Math.abs(mp - srcMP) / srcMP < 0.02) {
+  if (srcSize && sameAR && srcMP > 0 && Math.abs(mp - srcMP) / srcMP < 0.02) {
     [w, h] = srcSize;
     exact = true;
   } else {
-    [w, h] = calcDimensions(mp, mutableState.detectedImageAR);
+    [w, h] = calcDimensions(mp, ar);
   }
   const [rw, rh] = snapI2IDims(w, h);
   const snapped = rw !== w || rh !== h;
@@ -97,8 +106,8 @@ export function updateI2IDimensions() {
   const ratioStr = ratio >= 1 ? `${ratio.toFixed(2)}× upscale` : `${(1 / ratio).toFixed(2)}× downscale`;
   const label = exact
     ? (snapped ? `source ${srcSize[0]}×${srcSize[1]}, 32 px grid` : "no resize")
-    : ratioStr + (snapped ? ", 32 px grid" : "");
-  state.calcDisplay.value = `${mp} MP @ ${formatAR(mutableState.detectedImageAR)} → ${w}×${h} (${label})`;
+    : (sameAR ? "" : `crop to ${formatAR(ar)}, `) + ratioStr + (snapped ? ", 32 px grid" : "");
+  state.calcDisplay.value = `${mp} MP @ ${formatAR(ar)} → ${w}×${h} (${label})`;
 }
 
 export function updateDimensionVisibility() {
@@ -118,10 +127,12 @@ export function updateDimensionVisibility() {
     state.mpArRow.style.display = mutableState.detectedImageAR ? "flex" : "none";
     state.calcDisplayWrap.style.display = mutableState.detectedImageAR ? "block" : "none";
     if (mutableState.detectedImageAR) {
-      state.arInput.value = formatAR(mutableState.detectedImageAR);
-      state.arInput.readOnly = true;
+      // Default to the source's ratio, but editable: a different ratio centre-crops the input
+      // to the chosen canvas instead of forcing the source's own shape.
+      if (!mutableState.i2iArTouched) state.arInput.value = formatAR(mutableState.detectedImageAR);
+      state.arInput.readOnly = false;
       const arLabel = state.arInput.parentElement.querySelector("label");
-      if (arLabel) arLabel.textContent = "Detected Aspect Ratio";
+      if (arLabel) { arLabel.textContent = "Aspect Ratio"; arLabel.title = "Canvas aspect ratio — a different ratio centre-crops the input to fit"; }
       const mpLabel = state.mpInput.parentElement.querySelector("label");
       if (mpLabel) { mpLabel.textContent = "Target Megapixels"; mpLabel.title = "Resize input image to this megapixels before diffusion"; }
       updateI2IDimensions();

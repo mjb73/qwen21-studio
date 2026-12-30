@@ -1,13 +1,13 @@
 /* ui.js — helper functions (toast, autoResizeTextarea, bindRange, cursor glow, tab switching, etc.) */
 
-import * as state from "./state-v2.js?v=x56";
-import { mutableState } from "./state-v2.js?v=x56";
+import * as state from "./state-v2.js?v=x58";
+import { mutableState } from "./state-v2.js?v=x58";
 import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x56";
-import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims } from "./dimensions.js?v=x56";
-import { updateDimensionVisibility } from "./dimensions.js?v=x56";
+import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims, i2iAspectMatchesSource } from "./dimensions.js?v=x58";
+import { updateDimensionVisibility } from "./dimensions.js?v=x58";
 import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x56";
 
-export { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, updateDimensionVisibility, snapI2IDims };
+export { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, updateDimensionVisibility, snapI2IDims, i2iAspectMatchesSource };
 
 
 export function abbreviateModel(name) {
@@ -516,9 +516,9 @@ export function updatePromptFieldVisibility() {
       state.mpArRow.style.display = "flex";
       state.calcDisplayWrap.style.display = "block";
       if (state.mpLabel) { state.mpLabel.textContent = "Target Megapixels"; state.mpLabel.title = "Resize input image to this megapixels before diffusion"; }
-      if (state.arLabel) state.arLabel.textContent = "Detected Aspect Ratio";
-      state.arInput.value = formatAR(mutableState.detectedImageAR);
-      state.arInput.readOnly = true;
+      if (state.arLabel) { state.arLabel.textContent = "Aspect Ratio"; state.arLabel.title = "Canvas aspect ratio — a different ratio centre-crops the input to fit"; }
+      if (!mutableState.i2iArTouched) state.arInput.value = formatAR(mutableState.detectedImageAR);
+      state.arInput.readOnly = false;
     } else {
       state.mpArRow.style.display = "none";
       state.calcDisplayWrap.style.display = "none";

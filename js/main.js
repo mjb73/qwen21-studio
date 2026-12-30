@@ -1,19 +1,19 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x56";
-import { mutableState } from "./state-v2.js?v=x56";
+import * as state from "./state-v2.js?v=x58";
+import { mutableState } from "./state-v2.js?v=x58";
 import * as api from "./api.js?v=x56";
-import * as ui from "./ui.js?v=x56";
-import * as generate from "./generate.js?v=x56";
+import * as ui from "./ui.js?v=x58";
+import * as generate from "./generate.js?v=x59";
 import { MAX_SEED } from "./constants.js?v=x56";
-import { initQwenTemplates } from "./qwen-templates.js?v=x56";
+import { initQwenTemplates } from "./qwen-templates.js?v=x59";
 import { setOutputMode } from "./animation.js?v=x56";
 import * as cropper from "./cropper.js?v=x56";
 import * as defaults from "./defaults.js?v=x56";
 import * as models from "./models.js?v=x56";
 import * as postprocess from "./postprocess.js?v=x56";
 import { initBridge, sendRender } from "./bridge.js?v=x56";
-import { initAdjustments } from "./adjustments.js?v=x56";
+import { initAdjustments } from "./adjustments.js?v=x57";
 
 /**
  * A finite number from a field, or the fallback.
@@ -363,6 +363,18 @@ if (state.mpInput) {
   });
 }
 
+// ── Aspect ratio change ────────────────────
+if (state.arInput) {
+  state.arInput.addEventListener("input", () => {
+    if (state.generationMode.value === "I2I") {
+      mutableState.i2iArTouched = true;
+      ui.updateI2IDimensions();
+    } else if (state.generationMode.value === "T2I") {
+      ui.recalcDimensions();
+    }
+  });
+}
+
 // ── Image upload ───────────────────────────
 state.inputImage.addEventListener("change", () => {
   const file = state.inputImage.files[0];
@@ -370,6 +382,7 @@ state.inputImage.addEventListener("change", () => {
   renderSource.from_photocraft = false;
   renderSource.doc = "";
   if (state.pcSource) state.pcSource.checked = false;
+  mutableState.i2iArTouched = false;   // a new picture resets the ratio to its own
   // A picture picked from disk carries no layer references: image_2+ came from the editor's layers.
   generate.clearReferences();
   generate.handleImageUpload(file);
@@ -400,6 +413,7 @@ document.addEventListener("paste", (e) => {
         renderSource.from_photocraft = false;
         renderSource.doc = "";
         if (state.pcSource) state.pcSource.checked = false;
+        mutableState.i2iArTouched = false;
         generate.handleImageUpload(file);
         ui.showToast("Image pasted from clipboard", "success");
         break;
@@ -566,17 +580,19 @@ state.btnGenerate.addEventListener("click", async () => {
   } else if (mode === "I2I") {
     snapshot.dimension_mode = "MP + AR";
     snapshot.mp = num(state.mpInput.value, 1.54);
-    // The exact detected ratio, not the rounded "9:16" label: calcDimensions floors to multiples of
-    // 64, and the label alone loses enough to change the result.
-    const exactAR = mutableState.detectedImageAR || ui.parseAspectRatio(state.arInput.value || "9:16");
+    // The canvas follows the aspect-ratio field (defaults to the source's own ratio, editable).
+    // Parse the exact field, not a rounded "9:16" label: calcDimensions floors to multiples of 64.
     snapshot.ar = state.arInput.value || "9:16";
+    const exactAR = ui.parseAspectRatio(snapshot.ar);
     [snapshot.width, snapshot.height] = ui.calcDimensions(snapshot.mp, exactAR);
-    // An I2I picture has a source of known size. Unless the user asked for a different megapixel
-    // count, render at exactly that size ("Direct" — "MP + AR" would floor it to multiples of 64
-    // and a delivered layer would leave a strip of the picture underneath showing).
+    // A source at its own megapixel count AND its own ratio renders at exactly that size
+    // ("Direct" — "MP + AR" would floor it to multiples of 64 and a delivered layer would leave
+    // a strip of the picture underneath showing). Any other ratio/size is MP + chosen AR; the
+    // server centre-crops the input to that ratio.
     const srcSize = mutableState.sourceImageSize;
     const srcMP = srcSize ? (srcSize[0] * srcSize[1]) / 1e6 : 0;
-    if (srcSize && Math.abs(snapshot.mp - srcMP) / srcMP < 0.02) {
+    const sameAR = ui.i2iAspectMatchesSource && ui.i2iAspectMatchesSource(snapshot.ar);
+    if (srcSize && sameAR && Math.abs(snapshot.mp - srcMP) / srcMP < 0.02) {
       snapshot.dimension_mode = "Direct";
       snapshot.width = srcSize[0];
       snapshot.height = srcSize[1];
@@ -765,14 +781,17 @@ if (state.btnOpenOutput) state.btnOpenOutput.addEventListener("click", () => {
     .catch(err => fail("Error: " + err.message));
 });
 
-// ── Qwen prompt templates ──────────────────
-// Fourteen proven Qwen-Image 2.1 edit prompts, one example each, behind a button that only exists
-// while that model is selected: the list is the model's own idiom, and every other family would
-// just be handed a prompt written for a different encoder. Picking an entry replaces the prompt
-// (the button means "use this one") and shuts the menu again.
+// ── Prompt templates ───────────────────────
+// The Templates menu always offers the user's saved prompts (define, load, save, delete — stored
+// server-side in prompt-templates.json). The fourteen built-in Qwen-Image 2.1 edit prompts appear
+// under it only while that model is selected: they are that engine's own idiom, and every other
+// family would just be handed a prompt written for a different encoder. Picking an entry replaces
+// the prompt (the button means "use this one") and shuts the menu again.
 const qwenTemplates = initQwenTemplates({
   btn: state.btnQwenTemplates,
   menu: state.qwenTplMenu,
+  onPromptText: () => (state.positivePrompt ? state.positivePrompt.value : ""),
+  onNotice: (msg, kind) => ui.showToast(msg, kind === "error" ? "error" : "success"),
   onPick(tpl) {
     const ta = state.positivePrompt;
     if (!ta) return;
@@ -782,8 +801,12 @@ const qwenTemplates = initQwenTemplates({
     // Autosave and the setup summary listen for these; setting .value alone leaves both stale.
     ta.dispatchEvent(new Event("input", { bubbles: true }));
     ta.dispatchEvent(new Event("change", { bubbles: true }));
-    const need = tpl.images > 1 ? `image 1 + image ${tpl.images === 2 ? "2" : `2–${tpl.images}`}` : "one image";
-    state.status.value = `Template ${tpl.n} · ${tpl.title} — its example uses ${need}.`;
+    if (tpl.saved) {
+      state.status.value = `Template · ${tpl.title}.`;
+    } else {
+      const need = tpl.images > 1 ? `image 1 + image ${tpl.images === 2 ? "2" : `2–${tpl.images}`}` : "one image";
+      state.status.value = `Template ${tpl.n} · ${tpl.title} — its example uses ${need}.`;
+    }
   },
 });
 
@@ -794,7 +817,7 @@ function updateModelDependentUi() {
   const unetNow = state.unetName && state.unetName.value;
   const clipNow = state.clipType && state.clipType.value;
   const refs = generate.supportsReferences(unetNow, clipNow);
-  qwenTemplates.setVisible(refs);
+  qwenTemplates.setBuiltinsVisible(refs);
 
   // Text-only models (MOSS-Image) cannot run I2I: the picture would be uploaded and then never
   // reach the graph. The option is disabled rather than silently failing, and a mode left over

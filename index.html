@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ComfyUI Generator</title>
-  <link rel="stylesheet" href="/styles.css?v=x56">
+  <link rel="stylesheet" href="/styles.css?v=x59">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
 </head>
@@ -76,10 +76,11 @@
           <div class="label-row">
             <label for="positivePrompt">Positive Prompt</label>
             <div class="label-actions">
-              <!-- Only with the Qwen-Image 2.1 model selected: fourteen proven edit prompts. -->
-              <button type="button" class="mini-btn" id="btnQwenTemplates" hidden
+              <!-- Templates menu: saved prompts (define / load / save / delete, server-side) plus, with
+                   the Qwen-Image 2.1 model selected, fourteen built-in edit prompts. -->
+              <button type="button" class="mini-btn" id="btnQwenTemplates"
                       aria-haspopup="listbox" aria-expanded="false"
-                      title="Insert a proven Qwen-Image 2.1 edit prompt">Qwen Templates</button>
+                      title="Load or save a prompt template">Templates</button>
               <button type="button" class="mini-btn" id="btnPastePrompt"
                       title="Replace the prompt with the clipboard (Ctrl+V inserts instead)">Paste</button>
             </div>
@@ -413,11 +414,11 @@
                         title="Add a Curves layer above the active layer">Curves</button>
               </div>
               <div class="adjust-item">
-                <label class="adjust-check" title="Tick to finish every new picture with the Macro (warm backdrop + layered PSD beside the render)">
+                <label class="adjust-check" title="Tick to finish every new picture with Finish (warm backdrop + layered PSD beside the render)">
                   <input type="checkbox" id="adjustMacroOn">
                 </label>
                 <button type="button" class="btn secondary adjust-add" id="adjustMacroBtn"
-                        title="Apply the Macro to the picture open in PhotoCraft and save its PSD">Macro</button>
+                        title="Apply Finish to the picture open in PhotoCraft and save its PSD">Finish</button>
               </div>
             </div>
           </div>
@@ -836,6 +837,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/js/main.js?v=x56"></script>
+  <script type="module" src="/js/main.js?v=x59"></script>
 </body>
 </html>

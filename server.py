@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """ComfyUI Ernie Generator — FastAPI HTTP server."""
 
+import asyncio
 import json
 import os
 import signal
 import subprocess
 import sys
+import threading
 import time
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -588,6 +591,71 @@ async def handle_models(current_unet: str = "", mode: str = "t2i"):
     return {"status": "ok", **result}
 
 
+# --- Live sampler progress --------------------------------------------------
+# ComfyUI reports sampling progress over its own WebSocket as one `progress` event per step.
+# A single background listener (own thread + event loop, started in main()) stays connected and
+# caches the newest value for the job this server submitted; /api/status and /api/progress read
+# that cache, so polling never touches ComfyUI's socket.
+PROGRESS = {"prompt_id": None, "value": 0, "max": 0, "updated": 0.0}
+CURRENT_JOB = {"prompt_id": None}
+PROGRESS_MIN_MAX = 2        # max == 1 events are one-shot nodes (loaders, encodes), not the sampler
+
+
+def _progress_now() -> dict:
+    """The live step count for this server's current job, or inactive."""
+    live = bool(PROGRESS["prompt_id"]) and PROGRESS["prompt_id"] == CURRENT_JOB["prompt_id"]
+    fresh = (time.time() - PROGRESS["updated"]) < 30
+    if not live or not fresh:
+        return {"active": False, "value": 0, "max": 0}
+    return {"active": True, "value": PROGRESS["value"], "max": PROGRESS["max"]}
+
+
+async def _progress_listener():
+    """Keep the newest sampling progress for the main ComfyUI stack in PROGRESS."""
+    import aiohttp
+    ws_url = shared.COMFY_HOST.replace("https://", "wss://").replace("http://", "ws://")
+    ws_url += "/ws?clientId=qwen21-studio-progress"
+    while True:
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.ws_connect(ws_url, heartbeat=25) as ws:
+                    async for msg in ws:
+                        if msg.type != aiohttp.WSMsgType.TEXT:
+                            continue
+                        try:
+                            event = json.loads(msg.data)
+                        except ValueError:
+                            continue
+                        if event.get("type") != "progress":
+                            continue
+                        data = event.get("data") or {}
+                        job = CURRENT_JOB["prompt_id"]
+                        if not job or data.get("prompt_id") != job:
+                            continue
+                        value = int(data.get("value") or 0)
+                        maximum = int(data.get("max") or 0)
+                        if maximum < PROGRESS_MIN_MAX:
+                            continue
+                        if maximum >= PROGRESS["max"] or PROGRESS["prompt_id"] != job:
+                            PROGRESS.update(prompt_id=job, value=value, max=maximum,
+                                            updated=time.time())
+        except Exception as e:  # noqa: BLE001 - stack may be restarting; retry quietly
+            print(f"[PROGRESS] listener dropped: {type(e).__name__}: {e}")
+        await asyncio.sleep(3)
+
+
+def _start_progress_listener() -> None:
+    def run():
+        asyncio.run(_progress_listener())
+    threading.Thread(target=run, name="comfy-progress", daemon=True).start()
+
+
+@app.get("/api/progress")
+async def handle_progress():
+    """Sampling progress for the job this server last submitted."""
+    return _progress_now()
+
+
 @app.get("/api/status")
 async def handle_status(prompt_id: str = ""):
     if not prompt_id:
@@ -605,11 +673,14 @@ async def handle_status(prompt_id: str = ""):
         pending = queue_data.get("queue_pending", [])
         for item in running + pending:
             if isinstance(item, list) and len(item) > 1 and item[1] == prompt_id:
-                return {
+                out = {
                     "status": "ok",
                     "state": "pending",
                     "queue": "running" if item in running else "pending",
                 }
+                if item in running and _progress_now()["active"]:
+                    out["progress"] = _progress_now()
+                return out
     except Exception:
         pass
 
@@ -619,7 +690,10 @@ async def handle_status(prompt_id: str = ""):
         data = json.loads(resp.read())
 
         if prompt_id not in data:
-            return {"status": "ok", "state": "pending"}
+            out = {"status": "ok", "state": "pending"}
+            if _progress_now()["active"]:
+                out["progress"] = _progress_now()
+            return out
 
         job = data[prompt_id]
         if job.get("outputs"):
@@ -686,7 +760,10 @@ async def handle_status(prompt_id: str = ""):
                 status_code=500,
             )
 
-        return {"status": "ok", "state": "pending"}
+        out = {"status": "ok", "state": "pending"}
+        if _progress_now()["active"]:
+            out["progress"] = _progress_now()
+        return out
 
     except Exception as e:
         return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
@@ -895,7 +972,18 @@ async def handle_generate(req: GenerateRequest):
                     resample = Image.LANCZOS
                 except AttributeError:
                     resample = Image.BICUBIC
-                resized = img.resize((width, height), resample)
+                ow, oh = orig_size
+                if abs(ow * height - oh * width) <= max(ow, oh):
+                    # Same aspect ratio (within rounding): a plain resize keeps every pixel.
+                    resized = img.resize((width, height), resample)
+                else:
+                    # Different ratio: cover-scale and centre-crop, never squash the subject.
+                    scale = max(width / ow, height / oh)
+                    nw, nh = max(width, int(round(ow * scale))), max(height, int(round(oh * scale)))
+                    scaled = img.resize((nw, nh), resample)
+                    cx0, cy0 = (nw - width) // 2, (nh - height) // 2
+                    resized = scaled.crop((cx0, cy0, cx0 + width, cy0 + height))
+                    print(f"[RESIZE] ratio change {ow}x{oh} -> {width}x{height}: cover-cropped from {nw}x{nh}")
                 base, ext = os.path.splitext(input_image_filename)
                 # Per job, not per upload: pressing Generate twice from one source (a changed MP)
                 # used to write the same `<base>_resized.png` twice, so the second job's size
@@ -1017,6 +1105,8 @@ async def handle_generate(req: GenerateRequest):
             },
         }
 
+        CURRENT_JOB["prompt_id"] = prompt_id
+        PROGRESS.update(prompt_id=prompt_id, value=0, max=0, updated=time.time())
         print(f"[GENERATE] Submitted prompt_id={prompt_id}")
 
         # Hand the resized copies to the status poller: they are still needed, ComfyUI has only
@@ -1627,6 +1717,136 @@ async def handle_stats():
     }
 
 
+# ── Prompt templates (saved by the user from the prompt box) ─────
+# Stored in prompt-templates.json beside server.py, so the standalone studio and the one
+# embedded in PhotoCraft AI (separate browser contexts) share one list, and it outlives a
+# browser profile. Format matches qwen-edit-studio's file: {"templates":[{name,prompt,updated}]}.
+TEMPLATES_FILE = PROJECT_ROOT / "prompt-templates.json"
+TEMPLATE_NAME_MAX = 60
+TEMPLATE_PROMPT_MAX = 20000
+TEMPLATE_LIMIT = 200
+_templates_lock = threading.Lock()
+
+
+def _clean_template_name(name) -> str:
+    clean = " ".join((name or "").split())
+    if not clean:
+        raise HTTPException(400, "A template needs a name")
+    if len(clean) > TEMPLATE_NAME_MAX:
+        raise HTTPException(400, f"Template names are capped at {TEMPLATE_NAME_MAX} characters")
+    return clean
+
+
+def _read_templates() -> list:
+    try:
+        data = json.loads(TEMPLATES_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    items = data.get("templates") if isinstance(data, dict) else data
+    out = []
+    for it in items or []:
+        if not isinstance(it, dict):
+            continue
+        name, prompt = it.get("name"), it.get("prompt")
+        if not isinstance(name, str) or not isinstance(prompt, str):
+            continue
+        name = " ".join(name.split())
+        if not name:
+            continue
+        try:
+            updated = int(it.get("updated") or 0)
+        except (TypeError, ValueError):
+            updated = 0
+        out.append({"name": name, "prompt": prompt, "updated": updated})
+    out.sort(key=lambda t: t["name"].casefold())
+    return out
+
+
+def _write_templates(items: list) -> None:
+    tmp = TEMPLATES_FILE.with_name(f".{TEMPLATES_FILE.name}.{uuid.uuid4().hex}.tmp")
+    tmp.write_text(json.dumps({"templates": items}, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, TEMPLATES_FILE)
+
+
+@app.get("/api/templates")
+async def api_templates():
+    """The saved prompts, alphabetical. A read never writes the file."""
+    with _templates_lock:
+        items = _read_templates()
+    return {"templates": items, "count": len(items)}
+
+
+class TemplateSaveRequest(BaseModel):
+    name: str
+    prompt: str
+
+
+@app.post("/api/templates")
+async def api_template_save(body: TemplateSaveRequest):
+    """Save the prompt box as a template. An existing name (case-insensitive) is updated."""
+    name = _clean_template_name(body.name)
+    prompt = (body.prompt or "").strip()
+    if not prompt:
+        raise HTTPException(400, "A template needs a prompt — the prompt box is empty")
+    if len(prompt) > TEMPLATE_PROMPT_MAX:
+        raise HTTPException(400, f"Prompts are capped at {TEMPLATE_PROMPT_MAX} characters")
+    with _templates_lock:
+        items = _read_templates()
+        existing = next((t for t in items if t["name"].casefold() == name.casefold()), None)
+        if existing:
+            existing["prompt"] = prompt
+            existing["updated"] = int(time.time())
+            saved, verb = existing["name"], "updated"
+        else:
+            if len(items) >= TEMPLATE_LIMIT:
+                raise HTTPException(400, f"{TEMPLATE_LIMIT} templates is the cap — delete one first")
+            saved, verb = name, "saved"
+            items.append({"name": name, "prompt": prompt, "updated": int(time.time())})
+            items.sort(key=lambda t: t["name"].casefold())
+        _write_templates(items)
+    return {"templates": items, "saved": saved, "created": verb == "saved"}
+
+
+class TemplateRenameRequest(BaseModel):
+    name: str
+    to: str
+
+
+@app.post("/api/templates/rename")
+async def api_template_rename(body: TemplateRenameRequest):
+    old, new = _clean_template_name(body.name), _clean_template_name(body.to)
+    with _templates_lock:
+        items = _read_templates()
+        target = next((t for t in items if t["name"].casefold() == old.casefold()), None)
+        if not target:
+            raise HTTPException(404, f"No template called {old!r}")
+        if new.casefold() == target["name"].casefold():
+            return {"templates": items, "renamed": target["name"]}
+        if any(t["name"].casefold() == new.casefold() for t in items):
+            raise HTTPException(409, f"A template called {new!r} already exists")
+        target["name"] = new
+        target["updated"] = int(time.time())
+        items.sort(key=lambda t: t["name"].casefold())
+        _write_templates(items)
+    return {"templates": items, "renamed": new}
+
+
+class TemplateDeleteRequest(BaseModel):
+    name: str
+
+
+@app.post("/api/templates/delete")
+async def api_template_delete(body: TemplateDeleteRequest):
+    name = _clean_template_name(body.name)
+    with _templates_lock:
+        items = _read_templates()
+        keep = [t for t in items if t["name"].casefold() != name.casefold()]
+        if len(keep) == len(items):
+            raise HTTPException(404, f"No template called {name!r}")
+        _write_templates(keep)
+    return {"templates": keep, "deleted": name}
+
+
 # ── No-cache index.html ──────────────────────────────────────────
 from starlette.responses import FileResponse
 
@@ -1681,6 +1901,7 @@ def main():
     # Resized I2I inputs are keyed by prompt_id in this process's memory, so anything registered
     # before the last restart is unreachable: sweep the old ones once, at startup.
     _sweep_resized_files(force=True)
+    _start_progress_listener()
     uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
 
 
