@@ -25,15 +25,15 @@
       "class_type": "HashTextClipboard",
       "inputs": {
         "use_clipboard": false,
-        "manual_text": "Irish woman in her late twenties, very fair porcelain skin with a cool pink undertone and a soft matte finish, oval face with a softly rounded forehead and gently tapered jaw, small softly pointed chin, subtly high smooth cheekbones, straight nose with a narrow bridge and rounded tip, moderately full rosy-pink lips with a defined cupid's bow, light ginger-blond eyebrows soft and gently arched, almond-shaped vivid green eyes flecked with gold, pale reddish lashes, long copper-red hair in loose tangled curls with a centre parting worn down and full around the face.\n\na clean, high-fashion studio look with a neutral copper background with a central pot light behind the subject, close-up, woman wearing a emerald coloured Cropped tank., head level, direct gaze, shoulders square, mascara, eye makeup, subtle lipstick, glamorous photo of cinematic photo of, 35mm photograph, film, bokeh, professional, 4k, highly detailed, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed., cleavage"
+        "manual_text": "High-fashion commercial studio portrait, close-up of a European woman in her early twenties with a direct gaze and her head held level. She has fair skin with neutral undertones and a smooth, even finish, an oval face with a softly defined jawline, a rounded tapered chin, and moderately high cheekbones. Her features include a straight, refined nose with a slightly rounded tip, medium-full lips in a natural rosy tone with subtle lipstick, and softly arched light brown eyebrows framing almond-shaped, slightly hooded muted soft blue eyes accented with mascara and soft eye makeup. Her long ash-blonde hair is worn straight and loose with a centre parting and face-framing layers. \nShe is wearing a white fitted cropped tank top, medium sized breasts showing cleavage with arms relaxed at her side. She is positioned in front of a seamless, plain teal studio backdrop. \n\n\nA focused studio background light projects a subtle diffused soft-edged elliptical glow directly behind creating a slightly lighter halo in the center that smoothly fades into a darker, vignetted colour around the outer edges of the frame. Soft, even key lighting illuminates her face with rich, high-contrast studio tones. Shot on an 85mm lens, 35mm film aesthetic, sharp focus, highly detailed, luxurious, elegant, professional photography."
       }
     },
     "4": {
       "class_type": "LoraLoader",
       "inputs": {
         "lora_name": "qwen/GTA6-Qwen 2.1.safetensors",
-        "strength_model": 0.3,
-        "strength_clip": 0.3,
+        "strength_model": 0.0,
+        "strength_clip": 0.0,
         "model": [
           "1",
           0
@@ -48,8 +48,8 @@
       "class_type": "LoraLoader",
       "inputs": {
         "lora_name": "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
-        "strength_model": 0.1,
-        "strength_clip": 0.1,
+        "strength_model": 0.0,
+        "strength_clip": 0.0,
         "model": [
           "4",
           0
@@ -78,8 +78,8 @@
     "8": {
       "class_type": "EmptyLatentImage",
       "inputs": {
-        "width": 960,
-        "height": 1472,
+        "width": 1024,
+        "height": 1536,
         "batch_size": 1
       }
     },
@@ -97,9 +97,9 @@
     "9": {
       "class_type": "KSampler",
       "inputs": {
-        "seed": 42,
+        "seed": 853314094,
         "control_after_generate": "fixed",
-        "steps": 25,
+        "steps": 45,
         "cfg": 1.0,
         "sampler_name": "euler",
         "scheduler": "simple",
@@ -142,18 +142,18 @@
           "10",
           0
         ],
-        "filename_prefix": "20261230_Irish-woman-in-her-late-twenties-very-fa",
+        "filename_prefix": "20261231_High-fashion-commercial-studio-portrait-",
         "extension": "png",
-        "steps": 25,
+        "steps": 45,
         "cfg": 1.0,
         "modelname_string": "qwen_image_2.1_int8_convrot.safetensors",
         "sampler_name_string": "euler",
         "scheduler_string": "simple",
-        "positive": "Irish woman in her late twenties, very fair porcelain skin with a cool pink undertone and a soft matte finish, oval face with a softly rounded forehead and gently tapered jaw, small softly pointed chin, subtly high smooth cheekbones, straight nose with a narrow bridge and rounded tip, moderately full rosy-pink lips with a defined cupid's bow, light ginger-blond eyebrows soft and gently arched, almond-shaped vivid green eyes flecked with gold, pale reddish lashes, long copper-red hair in loose tangled curls with a centre parting worn down and full around the face.\n\na clean, high-fashion studio look with a neutral copper background with a central pot light behind the subject, close-up, woman wearing a emerald coloured Cropped tank., head level, direct gaze, shoulders square, mascara, eye makeup, subtle lipstick, glamorous photo of cinematic photo of, 35mm photograph, film, bokeh, professional, 4k, highly detailed, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed., cleavage",
+        "positive": "High-fashion commercial studio portrait, close-up of a European woman in her early twenties with a direct gaze and her head held level. She has fair skin with neutral undertones and a smooth, even finish, an oval face with a softly defined jawline, a rounded tapered chin, and moderately high cheekbones. Her features include a straight, refined nose with a slightly rounded tip, medium-full lips in a natural rosy tone with subtle lipstick, and softly arched light brown eyebrows framing almond-shaped, slightly hooded muted soft blue eyes accented with mascara and soft eye makeup. Her long ash-blonde hair is worn straight and loose with a centre parting and face-framing layers. \nShe is wearing a white fitted cropped tank top, medium sized breasts showing cleavage with arms relaxed at her side. She is positioned in front of a seamless, plain teal studio backdrop. \n\n\nA focused studio background light projects a subtle diffused soft-edged elliptical glow directly behind creating a slightly lighter halo in the center that smoothly fades into a darker, vignetted colour around the outer edges of the frame. Soft, even key lighting illuminates her face with rich, high-contrast studio tones. Shot on an 85mm lens, 35mm film aesthetic, sharp focus, highly detailed, luxurious, elegant, professional photography.",
         "negative": "",
-        "seed_value": 42,
-        "width": 960,
-        "height": 1472,
+        "seed_value": 853314094,
+        "width": 1024,
+        "height": 1536,
         "lossless_webp": true,
         "quality_jpeg_or_webp": 100,
         "flnm_postfix": ""

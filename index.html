@@ -420,6 +420,10 @@
                 <button type="button" class="btn secondary adjust-add" id="adjustMacroBtn"
                         title="Apply Finish to the picture open in PhotoCraft and save its PSD">Finish</button>
               </div>
+              <!-- Finish's subject mask: PixelMatte hair edge (default on) instead of the SAM3 lasso. -->
+              <label class="adjust-check" title="Finish hair edge: subject masks use the PixelMatte hair matte (cleaner wispy hair, about a minute)" style="font-size:11px;color:var(--muted);gap:4px;display:inline-flex;align-items:center">
+                <input type="checkbox" id="adjustHairOn">Hair
+              </label>
             </div>
           </div>
         </div>
@@ -837,6 +841,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/js/main.js?v=x59"></script>
+  <script type="module" src="/js/main.js?v=x62"></script>
 </body>
 </html>

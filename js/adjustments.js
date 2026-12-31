@@ -18,12 +18,19 @@
 
 import { showToast } from "./ui.js?v=x58";
 
-const LABEL = { vibrance: "Vibrance", curves: "Curves", macro: "Finish" };
+const LABEL = { vibrance: "Vibrance", curves: "Curves", macro: "Finish", hair_edge: "Hair" };
+// Element ids are built from the KIND, not the display label: the HTML has adjustMacroOn /
+// adjustMacroBtn, so building the id from LABEL ("Finish") found nothing and left the Finish
+// checkbox and its button unwired — the box looked unticked while the standing pref stayed on.
+const ID_SUFFIX = { vibrance: "Vibrance", curves: "Curves", macro: "Macro", hair_edge: "Hair" };
+const boxId = (kind) => "adjust" + ID_SUFFIX[kind] + "On";
+const btnId = (kind) => "adjust" + ID_SUFFIX[kind] + "Btn";
 const TIMEOUT_MS = 180000;
 
 const el = (id) => document.getElementById(id);
 
 let busy = false;
+let lastPrefs = {};
 
 /* ── The message round trip ─────────────────────────────────────────────────────────────────── */
 function ask(payload, timeoutMs = TIMEOUT_MS) {
@@ -61,11 +68,13 @@ function paint(res) {
   res = res || {};
   const kinds = res.kinds || {};
   const prefs = res.prefs || {};
+  lastPrefs = prefs;
   for (const kind of Object.keys(LABEL)) {
-    const box = el("adjust" + LABEL[kind] + "On");
+    const box = el(boxId(kind));
     if (box) box.checked = !!prefs[kind];
   }
-  const on = Object.keys(LABEL).filter((k) => (kinds[k] || {}).visible).map((k) => LABEL[k]);
+  // Hair edge is a Finish preference, not a visible layer: it does not belong in the header list.
+  const on = Object.keys(LABEL).filter((k) => k !== "hair_edge" && (kinds[k] || {}).visible).map((k) => LABEL[k]);
   const summary = el("postAdjustSummary");
   if (summary) summary.textContent = on.length ? on.join(" · ") : "off";
 }
@@ -94,7 +103,7 @@ function setBusy(on) {
     const b = el(id);
     if (b) { b.disabled = on; b.classList.toggle("busy", on); }
   });
-  ["adjustVibranceOn", "adjustCurvesOn", "adjustMacroOn"].forEach((id) => {
+  ["adjustVibranceOn", "adjustCurvesOn", "adjustMacroOn", "adjustHairOn"].forEach((id) => {
     const c = el(id);
     if (c) c.disabled = on;
   });
@@ -105,7 +114,9 @@ async function act(payload) {
   setBusy(true);
   try {
     const res = await ask(payload);
-    if (res.message) showToast(res.message, "success");
+    // A checkbox tick needs no popup: the box itself shows the new state. Only the buttons'
+    // replies ("Added Vibrance…") are worth a toast; failures still report.
+    if (res.message && payload.action !== "toggle") showToast(res.message, "success");
   } catch (e) {
     showToast(e.message, "error");
   } finally {
@@ -130,11 +141,19 @@ export function initAdjustments() {
   });
 
   for (const kind of Object.keys(LABEL)) {
-    const btn = el("adjust" + LABEL[kind] + "Btn");
-    const box = el("adjust" + LABEL[kind] + "On");
+    const btn = el(btnId(kind));
+    const box = el(boxId(kind));
     if (btn) btn.addEventListener("click", () => act({ action: "add", kind }));
     if (box) {
       box.addEventListener("change", () => {
+        // Busy means another ask is in flight: put the box back to the standing choice instead of
+        // dropping the click silently — a tick that ignored the user is how Finish ran on a render
+        // that was meant to arrive without it.
+        if (busy) {
+          box.checked = !!lastPrefs[kind];
+          showToast("Another Post-processing step is still running — try again in a moment.", "error");
+          return;
+        }
         // Toggle: remembers the choice for every picture that arrives next AND applies it to the
         // one open now, so the tick never lies about what the user is looking at.
         act({ action: "toggle", kind, enabled: box.checked });

@@ -13,7 +13,7 @@ import * as defaults from "./defaults.js?v=x56";
 import * as models from "./models.js?v=x56";
 import * as postprocess from "./postprocess.js?v=x56";
 import { initBridge, sendRender } from "./bridge.js?v=x56";
-import { initAdjustments } from "./adjustments.js?v=x57";
+import { initAdjustments } from "./adjustments.js?v=x60";
 
 /**
  * A finite number from a field, or the fallback.
