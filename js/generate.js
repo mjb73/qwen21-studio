@@ -1,16 +1,16 @@
 /* generate.js — job queue logic, polling, generation workflow, image upload handling */
 
-import * as state from "./state-v2.js?v=x95";
-import { mutableState } from "./state-v2.js?v=x95";
-import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x95";
-import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x95";
+import * as state from "./state-v2.js?v=x97";
+import { mutableState } from "./state-v2.js?v=x97";
+import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x97";
+import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x97";
 import {
   showToast,
   abbreviateModel
-} from "./ui.js?v=x95";
-import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x95";
-import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x95";
-import * as postprocess from "./postprocess.js?v=x95";
+} from "./ui.js?v=x97";
+import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x97";
+import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x97";
+import * as postprocess from "./postprocess.js?v=x97";
 
 
 export function renderQueue() {

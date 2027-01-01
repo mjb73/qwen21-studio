@@ -1,18 +1,18 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x95";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x95";
-import * as api from "./api.js?v=x95";
-import * as ui from "./ui.js?v=x95";
-import * as generate from "./generate.js?v=x95";
-import { MAX_SEED } from "./constants.js?v=x95";
-import { initQwenTemplates } from "./qwen-templates.js?v=x95";
-import { setOutputMode } from "./animation.js?v=x95";
-import * as cropper from "./cropper.js?v=x95";
-import * as defaults from "./defaults.js?v=x95";
-import * as models from "./models.js?v=x95";
-import * as postprocess from "./postprocess.js?v=x95";
-import { initBridge, sendRender } from "./bridge.js?v=x95";
+import * as state from "./state-v2.js?v=x97";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x97";
+import * as api from "./api.js?v=x97";
+import * as ui from "./ui.js?v=x97";
+import * as generate from "./generate.js?v=x97";
+import { MAX_SEED } from "./constants.js?v=x97";
+import { initQwenTemplates } from "./qwen-templates.js?v=x97";
+import { setOutputMode } from "./animation.js?v=x97";
+import * as cropper from "./cropper.js?v=x97";
+import * as defaults from "./defaults.js?v=x97";
+import * as models from "./models.js?v=x97";
+import * as postprocess from "./postprocess.js?v=x97";
+import { initBridge, sendRender } from "./bridge.js?v=x97";
 import { initAdjustments } from "./adjustments.js?v=x66";
 
 /**
@@ -543,7 +543,7 @@ function takeImageFile(file) {
 state.inputImage.addEventListener("change", () => {
   const file = state.inputImage.files[0];
   if (!file) return;
-  takeImageFile(file);
+  acceptDroppedImage(file, { fromPicker: true });
 });
 
 // ── Clipboard paste ────────────────────────
@@ -675,15 +675,16 @@ function acceptDroppedImage(file, opts) {
   // next reference (image 2, image 3 …) on a model that takes references, so dropping a second
   // picture no longer overwrites the first. Dropped directly on the image 1 row, it replaces
   // image 1 instead — the pointer says which slot it means. One-image models always replace.
+  const how = (opts && opts.fromPicker) ? "chosen" : "dropped";
   if (!hasImage1 || ontoImage1 || !canRefs) {
     takeImageFile(file);
     ui.showToast(hasImage1 && (!canRefs || ontoImage1)
-      ? "Image dropped — replaced Image 1"
-      : "Image dropped — uploaded as Image 1", "success");
+      ? `Image ${how} — replaced Image 1`
+      : `Image ${how} — uploaded as Image 1`, "success");
     return;
   }
   return generate.uploadExtraReference(file).then(slot => {
-    if (slot) ui.showToast(`Image dropped — uploaded as Image ${slot}`, "success");
+    if (slot) ui.showToast(`Image ${how} — uploaded as Image ${slot}`, "success");
     return slot;
   });
 }

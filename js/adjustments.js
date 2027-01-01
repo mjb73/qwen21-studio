@@ -16,7 +16,7 @@
  * hidden ones otherwise, and unticking hides them (they stay in the stack — nothing is deleted).
  */
 
-import { showToast } from "./ui.js?v=x95";
+import { showToast } from "./ui.js?v=x97";
 
 /* Post-processing talks to the user through the panel's log bar, never a popup: the engine's
    toast covered the panel for three seconds over a failed checkbox. Standalone (no host) keeps
