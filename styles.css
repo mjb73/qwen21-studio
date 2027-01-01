@@ -1676,7 +1676,20 @@ html[data-theme="photocraft"] .queue-card.running::after {
      the same line as image 1 (and wrap with it) instead of in their own block underneath. */
   display: contents;
 }
-.image-previews .ref-chip { margin-top: 6px; }
+.image-previews .ref-chip {
+  /* The same look as <image 1>: blue token label, 40 px thumbnail, ✕ — no pill background. */
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text, #eeeeee);
+  font-size: 11px;
+  line-height: 1.4;
+  max-width: 100%;
+}
 .ref-chip {
   display: inline-flex;
   align-items: baseline;
@@ -1693,7 +1706,13 @@ html[data-theme="photocraft"] .queue-card.running::after {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ref-chip b { color: var(--accent, #378ef0); font-weight: 600; }
+.ref-chip b {
+  color: var(--accent, #378ef0);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 
 /* Preview of image 1 under the file input: a small thumbnail so the picture that "image 1"
    means can be recognised at a glance. Kept small (40 px tall) — it is an identity check,
@@ -1730,12 +1749,13 @@ html[data-theme="photocraft"] .queue-card.running::after {
 }
 /* The same miniature inside each image 2+ chip. */
 .ref-thumb {
-  height: 18px;
+  height: 40px;
   width: auto;
-  max-width: 32px;
-  object-fit: cover;
-  border-radius: 2px;
+  max-width: 72px;
+  object-fit: contain;
+  border-radius: 3px;
   border: 1px solid var(--seam, #343434);
+  background: var(--bg-input, #454545);
   flex: 0 0 auto;
   align-self: center;
 }
@@ -1758,7 +1778,7 @@ html[data-theme="photocraft"] .queue-card.running::after {
 }
 .upload-remove:hover,
 .ref-remove:hover { color: var(--text, #eeeeee); background: rgba(255, 255, 255, 0.06); }
-.ref-remove { padding: 0 2px; font-size: 10px; }
+.ref-remove { padding: 2px 4px; font-size: 12px; }
 
 .ref-dims { color: var(--text-muted, #a0a0a0); font-size: 10px; font-family: var(--mono, monospace); }
 /* A layer the current model cannot take: visible, but plainly not going to be sent. */

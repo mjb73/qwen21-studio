@@ -1,16 +1,16 @@
 /* generate.js — job queue logic, polling, generation workflow, image upload handling */
 
-import * as state from "./state-v2.js?v=x87";
-import { mutableState } from "./state-v2.js?v=x87";
-import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x87";
-import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x87";
+import * as state from "./state-v2.js?v=x89";
+import { mutableState } from "./state-v2.js?v=x89";
+import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x89";
+import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x89";
 import {
   showToast,
   abbreviateModel
-} from "./ui.js?v=x87";
-import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x87";
-import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x87";
-import * as postprocess from "./postprocess.js?v=x87";
+} from "./ui.js?v=x89";
+import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x89";
+import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x89";
+import * as postprocess from "./postprocess.js?v=x89";
 
 
 export function renderQueue() {
@@ -603,8 +603,8 @@ export function renderRefStrip() {
         ? `<img class="ref-thumb" src="${esc(r.previewUrl)}" alt="image ${r.slot} preview">`
         : "";
       const tip = (r.width && r.height) ? `${r.name} · ${r.width}×${r.height}` : (r.name || `image ${r.slot}`);
-      return `<span class="ref-chip" title="${esc(tip)}">` + thumb +
-             `<b>&lt;image ${r.slot}&gt;</b>` +
+      return `<span class="ref-chip" title="${esc(tip)}">` +
+             `<b>&lt;image ${r.slot}&gt;</b>` + thumb +
              `<button type="button" class="ref-remove" data-slot="${r.slot}" ` +
              `title="Remove image ${r.slot}" aria-label="Remove image ${r.slot}">✕</button></span>`;
     })
