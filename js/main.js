@@ -1,18 +1,18 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x93";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x93";
-import * as api from "./api.js?v=x93";
-import * as ui from "./ui.js?v=x93";
-import * as generate from "./generate.js?v=x93";
-import { MAX_SEED } from "./constants.js?v=x93";
-import { initQwenTemplates } from "./qwen-templates.js?v=x93";
-import { setOutputMode } from "./animation.js?v=x93";
-import * as cropper from "./cropper.js?v=x93";
-import * as defaults from "./defaults.js?v=x93";
-import * as models from "./models.js?v=x93";
-import * as postprocess from "./postprocess.js?v=x93";
-import { initBridge, sendRender } from "./bridge.js?v=x93";
+import * as state from "./state-v2.js?v=x94";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x94";
+import * as api from "./api.js?v=x94";
+import * as ui from "./ui.js?v=x94";
+import * as generate from "./generate.js?v=x94";
+import { MAX_SEED } from "./constants.js?v=x94";
+import { initQwenTemplates } from "./qwen-templates.js?v=x94";
+import { setOutputMode } from "./animation.js?v=x94";
+import * as cropper from "./cropper.js?v=x94";
+import * as defaults from "./defaults.js?v=x94";
+import * as models from "./models.js?v=x94";
+import * as postprocess from "./postprocess.js?v=x94";
+import { initBridge, sendRender } from "./bridge.js?v=x94";
 import { initAdjustments } from "./adjustments.js?v=x66";
 
 /**
@@ -615,13 +615,25 @@ function dragAccepted(e) {
 // Diagnostic: every drag event that reaches this page, so a drag that never arrives can be told
 // apart from a drop that arrives with data we do not recognise (read via window.__dragLog).
 window.__dragLog = window.__dragLog || [];
+let lastEngDiag = 0;
 ["dragenter", "dragover", "drop"].forEach((t) => {
   document.addEventListener(t, (e) => {
     const dt = e.dataTransfer;
     try {
-      window.__dragLog.push({ t, types: Array.from((dt && dt.types) || []),
-        target: (e.target && (e.target.id || e.target.tagName)) || "", ts: Date.now() });
+      const types = Array.from((dt && dt.types) || []);
+      const target = (e.target && (e.target.id || e.target.tagName)) || "";
+      window.__dragLog.push({ t, types, target, ts: Date.now() });
       if (window.__dragLog.length > 300) window.__dragLog.shift();
+      const now = Date.now();
+      if (t !== "dragover" || now - lastEngDiag > 500) {
+        lastEngDiag = now;
+        try {
+          if (window.parent !== window) {
+            window.parent.postMessage({ type: "photocraft-ai-dragdiag", ev: t, types, target,
+              detail: JSON.stringify({ x: e.clientX, y: e.clientY }) }, "*");
+          }
+        } catch (err2) { /* logging only */ }
+      }
     } catch (err) { /* logging must never break the drop */ }
   }, true);
 });
