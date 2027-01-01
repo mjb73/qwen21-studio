@@ -1252,6 +1252,7 @@ def handle_upload_reference(file: UploadFile = File(...), slot: int = 2):
         if w * h > 1_000_000:
             import math as _math
             try:
+                Image = shared._pil()
                 resample = Image.LANCZOS
             except AttributeError:
                 resample = Image.BICUBIC

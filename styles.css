@@ -1672,11 +1672,11 @@ html[data-theme="photocraft"] .queue-card.running::after {
 /* image_2 … image_N as they will be sent. The number is what the prompt says ("image 2"), so it
    leads and the layer's name follows. */
 .ref-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
+  /* display: contents makes each chip a direct child of .image-previews, so image 2, 3 … sit on
+     the same line as image 1 (and wrap with it) instead of in their own block underneath. */
+  display: contents;
 }
+.image-previews .ref-chip { margin-top: 6px; }
 .ref-chip {
   display: inline-flex;
   align-items: baseline;
@@ -1698,6 +1698,12 @@ html[data-theme="photocraft"] .queue-card.running::after {
 /* Preview of image 1 under the file input: a small thumbnail so the picture that "image 1"
    means can be recognised at a glance. Kept small (40 px tall) — it is an identity check,
    not a viewing area: the real picture is in PhotoCraft. */
+.image-previews {
+  display: flex;
+  flex-wrap: wrap;           /* image 1 then image 2, 3 … on one line, wrapping when full */
+  align-items: center;
+  gap: 6px 12px;
+}
 .upload-preview-row {
   display: flex;
   align-items: center;
@@ -1722,15 +1728,6 @@ html[data-theme="photocraft"] .queue-card.running::after {
   background: var(--bg-input, #454545);
   flex: 0 0 auto;
 }
-.upload-preview-meta {
-  font-family: var(--font-mono, monospace);
-  font-size: 10.5px;
-  color: var(--text-muted, #a0a0a0);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 /* The same miniature inside each image 2+ chip. */
 .ref-thumb {
   height: 18px;
@@ -1742,7 +1739,26 @@ html[data-theme="photocraft"] .queue-card.running::after {
   flex: 0 0 auto;
   align-self: center;
 }
-.ref-chip { align-items: center; }
+.ref-chip { align-items: center; gap: 4px; }
+
+/* Remove buttons on the previews: image 1 under the file input, one per reference chip. */
+.upload-remove,
+.ref-remove {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--muted, #a0a0a0);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 3px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.upload-remove:hover,
+.ref-remove:hover { color: var(--text, #eeeeee); background: rgba(255, 255, 255, 0.06); }
+.ref-remove { padding: 0 2px; font-size: 10px; }
 
 .ref-dims { color: var(--text-muted, #a0a0a0); font-size: 10px; font-family: var(--mono, monospace); }
 /* A layer the current model cannot take: visible, but plainly not going to be sent. */

@@ -1,16 +1,16 @@
 /* generate.js — job queue logic, polling, generation workflow, image upload handling */
 
-import * as state from "./state-v2.js?v=x82";
-import { mutableState } from "./state-v2.js?v=x82";
-import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x82";
-import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x82";
+import * as state from "./state-v2.js?v=x87";
+import { mutableState } from "./state-v2.js?v=x87";
+import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x87";
+import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x87";
 import {
   showToast,
   abbreviateModel
-} from "./ui.js?v=x82";
-import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x82";
-import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x82";
-import * as postprocess from "./postprocess.js?v=x82";
+} from "./ui.js?v=x87";
+import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x87";
+import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x87";
+import * as postprocess from "./postprocess.js?v=x87";
 
 
 export function renderQueue() {
@@ -288,7 +288,6 @@ export function resetGenerateBtn() {
 export function showImage1Preview(file, url) {
   const row = state.image1PreviewRow;
   const img = state.image1Preview;
-  const meta = state.image1PreviewMeta;
   if (!row || !img) return;
   if (url) {
     if (mutableState.image1PreviewUrl && mutableState.image1PreviewUrl !== url) {
@@ -297,10 +296,6 @@ export function showImage1Preview(file, url) {
     mutableState.image1PreviewUrl = url;
     img.src = url;
   }
-  const name = (file && file.name) || "image 1";
-  const w = file && file.photocraftSize ? file.photocraftSize[0] : 0;
-  const h = file && file.photocraftSize ? file.photocraftSize[1] : 0;
-  if (meta) meta.textContent = (w && h) ? `${name} · ${w}×${h}` : name;
   row.style.display = "flex";
 }
 
@@ -309,7 +304,6 @@ export function clearImage1Preview() {
   const row = state.image1PreviewRow;
   const img = state.image1Preview;
   if (img) img.removeAttribute("src");
-  if (state.image1PreviewMeta) state.image1PreviewMeta.textContent = "";
   if (row) row.style.display = "none";
   if (mutableState.image1PreviewUrl) {
     URL.revokeObjectURL(mutableState.image1PreviewUrl);
@@ -509,6 +503,66 @@ export async function uploadReferenceFiles(refs, ignored) {
   return mutableState.referenceFilenames;
 }
 
+/** Slots being uploaded right now: reserved so two quick drops cannot both take image 2. */
+const pendingSlots = new Set();
+
+/** Next free reference slot (image_2 … image_16), or null when all are taken. */
+export function nextRefSlot() {
+  const used = new Set((mutableState.referenceFilenames || []).map(r => r.slot));
+  for (const s of pendingSlots) used.add(s);
+  for (let s = 2; s <= 16; s++) if (!used.has(s)) return s;
+  return null;
+}
+
+/**
+ * Upload one picture the user dropped or pasted as the next image_2 … image_N.
+ * Image 1 is the edit target; every further picture is a reference. Returns the slot or null.
+ */
+export async function uploadExtraReference(file) {
+  const slot = nextRefSlot();
+  if (slot == null) { showToast("All reference slots are taken", "error"); return null; }
+  pendingSlots.add(slot);
+  const blob = new Blob([await file.arrayBuffer()], { type: file.type || "image/png" });
+  const previewUrl = URL.createObjectURL(blob);
+  const formData = new FormData();
+  formData.append("file", blob, file.name || `image_${slot}.png`);
+  try {
+    const data = await uploadReference(formData, slot);
+    if (data.status !== "ok") {
+      pendingSlots.delete(slot);
+      URL.revokeObjectURL(previewUrl);
+      showToast(data.message || "Reference upload failed", "error");
+      return null;
+    }
+    mutableState.referenceFilenames.push({
+      slot,
+      name: file.name || `image_${slot}`,
+      filename: data.filename,
+      width: data.width,
+      height: data.height,
+      previewUrl,
+    });
+    pendingSlots.delete(slot);
+    mutableState.referenceFilenames.sort((a, b) => a.slot - b.slot);
+    renderRefStrip();
+    return slot;
+  } catch (e) {
+    pendingSlots.delete(slot);
+    URL.revokeObjectURL(previewUrl);
+    showToast("Reference upload failed — " + (e.message || "upload error"), "error");
+    return null;
+  }
+}
+
+/** Remove one reference (image_N) from the job and its chip from the strip. */
+export function removeReference(slot) {
+  const list = mutableState.referenceFilenames || [];
+  const hit = list.find(r => r.slot === slot);
+  if (hit && hit.previewUrl) URL.revokeObjectURL(hit.previewUrl);
+  mutableState.referenceFilenames = list.filter(r => r.slot !== slot);
+  renderRefStrip();
+}
+
 export function clearReferences() {
   for (const r of (mutableState.referenceFilenames || [])) {
     if (r && r.previewUrl) URL.revokeObjectURL(r.previewUrl);
@@ -516,6 +570,15 @@ export function clearReferences() {
   mutableState.referenceFilenames = [];
   mutableState.ignoredRefLayers = [];
   renderRefStrip();
+}
+
+// One listener for the whole strip: clicking a chip's ✕ drops that reference.
+if (state.refStrip) {
+  state.refStrip.addEventListener("click", (ev) => {
+    const btn = ev.target.closest && ev.target.closest(".ref-remove");
+    if (!btn) return;
+    removeReference(Number(btn.dataset.slot));
+  });
 }
 
 /** The line under image 1 naming what the next job will send as image_2, image_3 … */
@@ -531,21 +594,19 @@ export function renderRefStrip() {
   }
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  strip.style.display = "flex";
+  strip.style.display = "";   /* CSS: display: contents — the chips join the image-1 flex row */
   strip.innerHTML = refs
     .map(r => {
       // The layer is usually called "image 2" too, which would read "image 2 image 2": keep only
       // what the name adds beyond the slot ("image 2 — red jacket" -> "red jacket").
-      const extra = String(r.name || "")
-        .replace(/^\s*(?:image|img|picture|ref|input)\s*[_\-–]?\s*\d{1,2}\b\s*[:·\-–—]*\s*/i, "")
-        .trim();
-      const dims = r.width && r.height ? ` <span class="ref-dims">${r.width}×${r.height}</span>` : "";
-      const label = extra ? ` ${esc(extra)}` : "";
       const thumb = r.previewUrl
         ? `<img class="ref-thumb" src="${esc(r.previewUrl)}" alt="image ${r.slot} preview">`
         : "";
-      return `<span class="ref-chip" title="${esc(r.name)}">` + thumb +
-             `<b>&lt;image ${r.slot}&gt;</b>${label}${dims}</span>`;
+      const tip = (r.width && r.height) ? `${r.name} · ${r.width}×${r.height}` : (r.name || `image ${r.slot}`);
+      return `<span class="ref-chip" title="${esc(tip)}">` + thumb +
+             `<b>&lt;image ${r.slot}&gt;</b>` +
+             `<button type="button" class="ref-remove" data-slot="${r.slot}" ` +
+             `title="Remove image ${r.slot}" aria-label="Remove image ${r.slot}">✕</button></span>`;
     })
     .join("") +
     (ignored.length

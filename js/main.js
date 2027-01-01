@@ -1,18 +1,18 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x82";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x82";
-import * as api from "./api.js?v=x82";
-import * as ui from "./ui.js?v=x82";
-import * as generate from "./generate.js?v=x82";
-import { MAX_SEED } from "./constants.js?v=x82";
-import { initQwenTemplates } from "./qwen-templates.js?v=x82";
-import { setOutputMode } from "./animation.js?v=x82";
-import * as cropper from "./cropper.js?v=x82";
-import * as defaults from "./defaults.js?v=x82";
-import * as models from "./models.js?v=x82";
-import * as postprocess from "./postprocess.js?v=x82";
-import { initBridge, sendRender } from "./bridge.js?v=x82";
+import * as state from "./state-v2.js?v=x87";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x87";
+import * as api from "./api.js?v=x87";
+import * as ui from "./ui.js?v=x87";
+import * as generate from "./generate.js?v=x87";
+import { MAX_SEED } from "./constants.js?v=x87";
+import { initQwenTemplates } from "./qwen-templates.js?v=x87";
+import { setOutputMode } from "./animation.js?v=x87";
+import * as cropper from "./cropper.js?v=x87";
+import * as defaults from "./defaults.js?v=x87";
+import * as models from "./models.js?v=x87";
+import * as postprocess from "./postprocess.js?v=x87";
+import { initBridge, sendRender } from "./bridge.js?v=x87";
 import { initAdjustments } from "./adjustments.js?v=x66";
 
 /**
@@ -513,6 +513,21 @@ if (state.arInput) {
   });
 }
 
+// ── Remove image 1 ──────────────────────────
+if (state.image1Clear) {
+  state.image1Clear.addEventListener("click", () => {
+    mutableState.inputImageFilename = null;
+    mutableState.sourceImageSize = null;
+    mutableState.detectedImageAR = null;
+    mutableState.sourceOrigin = null;
+    mutableState.i2iArTouched = false;
+    if (state.inputImage) state.inputImage.value = "";
+    generate.clearImage1Preview();
+    state.status.value = "Input image: choose a file.";
+    updateGenSetupSummary();
+  });
+}
+
 // ── Image upload ───────────────────────────
 // A picture from disk — file picker, clipboard paste or a file dropped on the window — becomes
 // image 1. One place so the three paths cannot drift apart.
@@ -554,8 +569,7 @@ document.addEventListener("paste", (e) => {
           ui.updateDimensionVisibility();
           ui.applyPromptDefaultsForMode("I2I");
         }
-        takeImageFile(file);
-        ui.showToast("Image pasted from clipboard", "success");
+        acceptDroppedImage(file, {});
         break;
       }
     }
@@ -566,11 +580,10 @@ document.addEventListener("paste", (e) => {
 // A picture dragged out of the file manager (Dolphin, Nautilus, Finder …) arrives as
 // dataTransfer.files; dropping it does exactly what pasting it does — image 1 is uploaded and the
 // mode moves to I2I. A drag that carries no image file (a link, a pose card, text) is left alone.
-function droppedImageFile(dt) {
+function droppedImageFiles(dt) {
   const files = Array.from((dt && dt.files) || []);
-  if (!files.length) return null;
-  return files.find(f => /^image\//.test(f.type))
-    || files.find(f => /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(f.name)) || null;
+  const ok = f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(f.name);
+  return files.filter(ok);
 }
 // During dragover only items is readable (not files), so the "is this an image?" test uses the
 // item's MIME type and accepts an unknown type — the drop handler is the one that decides.
@@ -597,7 +610,7 @@ document.addEventListener("dragleave", (e) => {
 });
 // Shared by the drop handler and the panel's forwarded drop: switch to I2I, show Generation
 // Setup so the new Image 1 (and the mode) are visible, then upload.
-function acceptDroppedImage(file) {
+function acceptDroppedImage(file, opts) {
   if (!generate.takesImageInput(state.unetName.value, state.clipType && state.clipType.value)) {
     ui.showToast("This model writes from text only — no image was added", "error");
     return;
@@ -610,16 +623,36 @@ function acceptDroppedImage(file) {
     ui.applyPromptDefaultsForMode("I2I");
     updateGenSetupSummary();
   }
-  takeImageFile(file);
+  const ontoImage1 = !!(opts && opts.ontoImage1);
+  const hasImage1 = !!mutableState.inputImageFilename;
+  const canRefs = generate.supportsReferences(state.unetName.value, state.clipType && state.clipType.value);
   if (EMBEDDED && typeof showEmbedPane === "function") showEmbedPane("setup");
-  ui.showToast("Image dropped — uploaded as Image 1", "success");
+  // Drop/paste rule: the first picture is image 1 (the edit target). A further picture becomes the
+  // next reference (image 2, image 3 …) on a model that takes references, so dropping a second
+  // picture no longer overwrites the first. Dropped directly on the image 1 row, it replaces
+  // image 1 instead — the pointer says which slot it means. One-image models always replace.
+  if (!hasImage1 || ontoImage1 || !canRefs) {
+    takeImageFile(file);
+    ui.showToast(hasImage1 && (!canRefs || ontoImage1)
+      ? "Image dropped — replaced Image 1"
+      : "Image dropped — uploaded as Image 1", "success");
+    return;
+  }
+  return generate.uploadExtraReference(file).then(slot => {
+    if (slot) ui.showToast(`Image dropped — uploaded as Image ${slot}`, "success");
+    return slot;
+  });
 }
 document.addEventListener("drop", (e) => {
   document.body.classList.remove("image-drop");
-  const file = droppedImageFile(e.dataTransfer);
-  if (!file) return;
+  const files = droppedImageFiles(e.dataTransfer);
+  if (!files.length) return;
   e.preventDefault();
-  acceptDroppedImage(file);
+  const ontoImage1 = !!(e.target && e.target.closest &&
+    e.target.closest("#image1PreviewRow, #inputImageWrap"));
+  // Several pictures dropped at once: the first takes the free slot (image 1, or image 2 … when
+  // image 1 is already set), each next one the slot after it.
+  (async () => { for (const f of files) await acceptDroppedImage(f, { ontoImage1 }); })();
 });
 // The PhotoCraft AI panel forwards a file dropped on its own chrome (topbar, tabs) while the
 // Generate tab is showing: the drop happens outside the iframe, so it arrives here as a message.

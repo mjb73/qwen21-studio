@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ComfyUI Generator</title>
-  <link rel="stylesheet" href="/styles.css?v=x82">
+  <link rel="stylesheet" href="/styles.css?v=x87">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
 </head>
@@ -137,17 +137,18 @@
                  whether references may be sent (updatePcSourceLabel). -->
             <label for="pcSource" id="pcSourceLabel">Use the layers named image 1, image 2 … in PhotoCraft</label>
           </div>
-          <!-- Preview of image 1 as chosen (or pulled from PhotoCraft): a small thumbnail with
-               the file's name and size underneath, so the picture that will be edited is visible
-               here rather than only named by the file input. -->
-          <div class="upload-preview-row" id="image1PreviewRow" style="display:none;">
-            <code class="upload-preview-label">&lt;image 1&gt;</code>
-            <img class="upload-thumb" id="image1Preview" alt="Image 1 preview">
-            <span class="upload-preview-meta" id="image1PreviewMeta"></span>
+          <!-- Previews of the pictures that will be sent, side by side: image 1 (the edit target)
+               then image 2, image 3 … (references from PhotoCraft layers or dropped files), so the
+               picture each prompt token names is visible at a glance. -->
+          <div class="image-previews" id="imagePreviews">
+            <div class="upload-preview-row" id="image1PreviewRow" style="display:none;">
+              <code class="upload-preview-label">&lt;image 1&gt;</code>
+              <img class="upload-thumb" id="image1Preview" alt="Image 1 preview">
+              <button type="button" class="upload-remove" id="image1Clear"
+                      title="Remove image 1" aria-label="Remove image 1">✕</button>
+            </div>
+            <div class="ref-strip" id="refStrip" style="display:none;"></div>
           </div>
-          <!-- image_2 … image_N: the layers in the open document named "image 2", "image 3" …
-               arrive with the pull and are shown here, because the prompt refers to them by number. -->
-          <div class="ref-strip" id="refStrip" style="display:none;"></div>
         </div>
 
         <div class="form-row two" id="mpArRow">
@@ -571,6 +572,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/js/main.js?v=x82"></script>
+  <script type="module" src="/js/main.js?v=x87"></script>
 </body>
 </html>
