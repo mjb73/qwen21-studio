@@ -1650,17 +1650,17 @@ html[data-theme="photocraft"] .queue-card.running::after {
 /* PhotoCraft as the I2I source — one checkbox under the file input, in the panel's density */
 .pc-layers {
   flex-direction: column;
-  gap: 4px;
-  margin-top: 6px;
+  gap: 7px;
+  margin: 12px 0 14px;
 }
 .pc-layers-title {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted, #a0a0a0);
 }
 .pc-layers-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
 }
 .pc-layer-chip {
   appearance: none;
@@ -1669,8 +1669,8 @@ html[data-theme="photocraft"] .queue-card.running::after {
   color: var(--text, #eeeeee);
   font: inherit;
   font-size: 11px;
-  line-height: 1.3;
-  padding: 3px 8px;
+  line-height: 1.4;
+  padding: 5px 11px;
   border-radius: 3px;
   cursor: grab;
   max-width: 100%;
@@ -1734,13 +1734,13 @@ html[data-theme="photocraft"] .queue-card.running::after {
   display: flex;
   flex-wrap: wrap;           /* image 1 then image 2, 3 … on one line, wrapping when full */
   align-items: center;
-  gap: 6px 12px;
+  gap: 8px 14px;
 }
 .upload-preview-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: 9px;
 }
 /* The token the prompt uses for this picture, so the label reads exactly as the prompt does. */
 .upload-preview-label {
