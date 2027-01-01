@@ -1,9 +1,9 @@
 /* defaults.js — defaults tab logic (sub-tabs, mode switching, save/reset) */
 
-import * as state from "./state-v2.js?v=x58";
-import { mutableState } from "./state-v2.js?v=x58";
-import { fetchDefaults } from "./api.js?v=x56";
-import { showToast, bindRange, fillSelect } from "./ui.js?v=x58";
+import * as state from "./state-v2.js?v=x64";
+import { mutableState } from "./state-v2.js?v=x64";
+import { fetchDefaults } from "./api.js?v=x64";
+import { showToast, bindRange, fillSelect } from "./ui.js?v=x64";
 
 export function getActiveDefaultsModel() {
   const active = document.querySelector("#defaultsModelTabs .sub-tab-btn.active");
@@ -198,6 +198,10 @@ export function resetDefaults() {
     const direction = state.chainDirection.value || "forward";
     fetchDefaults({ action: "reset", direction })
       .then(data => {
+        if (data.status !== "ok" || !data.chain) {
+          showToast(data.message || "Could not reset chain defaults", "error");
+          return;
+        }
         if (data.status === "ok" && data.chain) {
           const c = data.chain;
           state.chainStage1Model.value = c.stage1.unet_name;
@@ -260,12 +264,17 @@ export function resetDefaults() {
           mutableState.chainDefaultsDirection = direction;
         }
         showToast("Chain defaults reset", "success");
-      });
+      })
+      .catch(() => showToast("Failed to reset chain defaults", "error"));
     return;
   }
   const mode = state.defaultsMode.value || "t2i";
   fetchDefaults({ action: "reset", unet_name: model, mode })
     .then(data => {
+      if (data.status !== "ok" || !data.defaults) {
+        showToast(data.message || "Could not reset defaults", "error");
+        return;
+      }
       if (data.status === "ok" && data.defaults) {
         const d = data.defaults;
         state.defaultsSampler.value = d.sampler || "euler";
@@ -286,5 +295,6 @@ export function resetDefaults() {
         state.defaultsLora2StrengthVal.textContent = d.lora2_strength || 0.0;
       }
       showToast("Defaults reset to config", "success");
-    });
+    })
+    .catch(() => showToast("Failed to reset defaults", "error"));
 }

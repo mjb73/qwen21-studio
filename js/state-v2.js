@@ -299,3 +299,12 @@ export const chainPromptP2Lora2Name = document.getElementById("chainPromptP2Lora
 export const chainPromptP2Lora2Strength = document.getElementById("chainPromptP2Lora2Strength");
 export const chainPromptP2Lora2StrengthVal = readoutSink;
 
+
+// Per-mode model settings: the same unet has different presets/user settings in T2I and I2I
+// (denoise 1.0 vs 0.8, LoRAs …), so the cache must be keyed by both.
+export const msKey = (unet, mode) => `${unet}|${mode === "i2i" || mode === "I2I" ? "i2i" : "t2i"}`;
+export function getModelData(unet, mode) {
+  const key = mode !== undefined ? msKey(unet, mode)
+    : msKey(unet, (typeof document !== "undefined" && document.getElementById("generationMode")?.value === "I2I") ? "i2i" : "t2i");
+  return mutableState.modelUserSettings[key] || mutableState.modelUserSettings[unet] || null;
+}

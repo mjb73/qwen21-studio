@@ -1,17 +1,16 @@
 /* generate.js — job queue logic, polling, generation workflow, image upload handling */
 
-import * as state from "./state-v2.js?v=x58";
-import { mutableState } from "./state-v2.js?v=x58";
-import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x56";
-import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x56";
+import * as state from "./state-v2.js?v=x64";
+import { mutableState } from "./state-v2.js?v=x64";
+import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x64";
+import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x64";
 import {
   showToast,
   abbreviateModel
-} from "./ui.js?v=x58";
-import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x56";
-import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x58";
-import * as postprocess from "./postprocess.js?v=x56";
-import { isChainAutoPostProcess } from "./defaults.js?v=x56";
+} from "./ui.js?v=x64";
+import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x64";
+import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x64";
+import * as postprocess from "./postprocess.js?v=x64";
 
 
 export function renderQueue() {
@@ -52,6 +51,9 @@ export function renderQueue() {
   state.queueSectionT2I.classList.toggle("hidden", t2iJobs.length === 0);
   state.queueSectionStage2.classList.toggle("hidden", stage2Jobs.length === 0);
 
+  const escHtml = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
   function renderCard(job, container) {
     const card = document.createElement("div");
     card.className = `queue-card ${job.status} enter`;
@@ -64,9 +66,9 @@ export function renderQueue() {
     const upscaleStr = upscale !== 1.0 ? ` &middot; ${upscale}x` : "";
 
     card.innerHTML = `
-      <div class="qc-prompt" title="${job.snapshot.positive_prompt}">${promptText}</div>
-      <div class="qc-meta"><span class="qc-model">${model} &middot; </span><span class="qc-dims">${dims}${upscaleStr}</span></div>
-      <div class="qc-status">${job.status}</div>
+      <div class="qc-prompt" title="${escHtml(job.snapshot.positive_prompt)}">${escHtml(promptText)}</div>
+      <div class="qc-meta"><span class="qc-model">${escHtml(model)} &middot; </span><span class="qc-dims">${escHtml(dims)}${upscaleStr}</span></div>
+      <div class="qc-status">${escHtml(job.status)}</div>
     `;
 
     if (job.status === "waiting") {
@@ -332,6 +334,14 @@ export function flushDeferredStage2() {
   if (!mutableState.isProcessing) processQueue();
 }
 
+function releaseChainSlot(jobId) {
+  const job = mutableState.jobQueue.find(j => j.id === jobId);
+  if (job && job.chainConfig) {
+    mutableState.activeT2ICount = Math.max(0, mutableState.activeT2ICount - 1);
+    if (mutableState.activeT2ICount <= 0) flushDeferredStage2();
+  }
+}
+
 export function startPolling(jobId, prompt_id) {
   let attempts = 0;
   const maxAttempts = MAX_POLL_ATTEMPTS;
@@ -344,6 +354,7 @@ export function startPolling(jobId, prompt_id) {
       clearInterval(mutableState.pollInterval);
       state.status.value = "Generation timed out";
       showToast("Generation timed out", "error");
+      releaseChainSlot(jobId);
       finishJob(jobId, "error");
       return;
     }
@@ -373,6 +384,7 @@ export function startPolling(jobId, prompt_id) {
               })
               .catch(() => {
                 state.status.value = "Stage 2 preparation failed";
+                releaseChainSlot(jobId);
                 finishJob(jobId, "error");
               });
           } else {
@@ -381,14 +393,6 @@ export function startPolling(jobId, prompt_id) {
             // there is no in-engine <img> to point at (the element is gone).
             if (state.outputImage) state.outputImage.src = data.image_url;
             postprocess.onImageSet();
-            // Auto-apply post-processing if chain-mode toggle is enabled
-            if (isChainAutoPostProcess()) {
-              try {
-                await postprocess.applyPostProcess();
-              } catch (err) {
-                console.error("Auto post-process failed:", err);
-              }
-            }
             state.status.value = data.status_msg || `Success: ${data.filename}`;
             showToast("Image generated!", "success");
             window.__ernieReportRender?.({
@@ -398,11 +402,7 @@ export function startPolling(jobId, prompt_id) {
           }
         } else if (data.state === "error") {
           clearInterval(mutableState.pollInterval);
-          const job = mutableState.jobQueue.find(j => j.id === jobId);
-          if (job && job.chainConfig) {
-            mutableState.activeT2ICount--;
-            if (mutableState.activeT2ICount <= 0) flushDeferredStage2();
-          }
+          releaseChainSlot(jobId);
           state.status.value = "Error: " + (data.message || "Unknown error");
           showToast(data.message || "Generation error", "error");
           finishJob(jobId, "error");
@@ -483,10 +483,15 @@ export function handleImageUpload(file) {
   let settleDims;
   const dimsReady = new Promise((res) => { settleDims = res; });
 
-  mutableState._detectorImg = new Image();
-  mutableState._detectorImg.onload = () => {
-    const actualW = mutableState._detectorImg.naturalWidth;
-    const actualH = mutableState._detectorImg.naturalHeight;
+  // Per-call image + sequence token: a second upload before the first loads must not have its
+  // dimensions read by the first callback (the old shared _detectorImg did exactly that).
+  const seq = (mutableState._uploadSeq = (mutableState._uploadSeq || 0) + 1);
+  const img = new Image();
+  mutableState._detectorImg = img;
+  img.onload = () => {
+    if (seq !== mutableState._uploadSeq) { URL.revokeObjectURL(objectUrl); return; }
+    const actualW = img.naturalWidth;
+    const actualH = img.naturalHeight;
     mutableState.detectedImageAR = actualW / actualH;
     mutableState.sourceImageSize = [actualW, actualH];
     const actualMP = (actualW * actualH) / 1_000_000;
@@ -495,20 +500,21 @@ export function handleImageUpload(file) {
     state.width.value = actualW;
     state.height.value = actualH;
     URL.revokeObjectURL(objectUrl);
-    mutableState._detectorImg = null;
+    if (seq === mutableState._uploadSeq) mutableState._detectorImg = null;
+    if (seq !== mutableState._uploadSeq) { settleDims(false); return; }
     if (state.generationMode.value === "I2I") {
       updateDimensionVisibility();
       updateI2IDimensions();
     }
     settleDims(true);
   };
-  mutableState._detectorImg.onerror = () => {
+  img.onerror = () => {
     URL.revokeObjectURL(objectUrl);
-    mutableState._detectorImg = null;
+    if (seq === mutableState._uploadSeq) mutableState._detectorImg = null;
     showToast("Could not read image dimensions", "error");
     settleDims(false);
   };
-  mutableState._detectorImg.src = objectUrl;
+  img.src = objectUrl;
 
   // No thumbnail: the source picture is not shown here (PhotoCraft is where the picture lives, and
   // the file input already names the file). Only its size and aspect ratio are read from it.
@@ -561,6 +567,7 @@ export function pullFromPhotoCraft(timeoutMs = 120000) {
     };
     function onMessage(ev) {
       const d = ev.data;
+      if (ev.source !== window.parent) return;
       if (!d || d.type !== "photocraft-ai-source" || d.id !== id) return;
       if (d.error) { finish(reject, new Error(d.error)); return; }
       const type = d.mime || "image/png";

@@ -25,13 +25,13 @@
       "class_type": "HashTextClipboard",
       "inputs": {
         "use_clipboard": false,
-        "manual_text": "High-fashion commercial studio portrait, close-up of a European woman in her early twenties with a direct gaze and her head held level. She has fair skin with neutral undertones and a smooth, even finish, an oval face with a softly defined jawline, a rounded tapered chin, and moderately high cheekbones. Her features include a straight, refined nose with a slightly rounded tip, medium-full lips in a natural rosy tone with subtle lipstick, and softly arched light brown eyebrows framing almond-shaped, slightly hooded muted soft blue eyes accented with mascara and soft eye makeup. Her long ash-blonde hair is worn straight and loose with a centre parting and face-framing layers. \nShe is wearing a white fitted cropped tank top, medium sized breasts showing cleavage with arms relaxed at her side. She is positioned in front of a seamless, plain teal studio backdrop. \n\n\nA focused studio background light projects a subtle diffused soft-edged elliptical glow directly behind creating a slightly lighter halo in the center that smoothly fades into a darker, vignetted colour around the outer edges of the frame. Soft, even key lighting illuminates her face with rich, high-contrast studio tones. Shot on an 85mm lens, 35mm film aesthetic, sharp focus, highly detailed, luxurious, elegant, professional photography."
+        "manual_text": "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n#Subject#\n\nEuropean woman in her mid-twenties, fair porcelain skin with a cool pink undertone and a soft luminous finish, oval face with a gently tapered jaw and a small slightly pointed chin, moderately high softly defined cheekbones, straight nose with a narrow bridge and rounded tip, medium-full rose-pink lips with a well-defined cupid's bow, medium-thick softly arched auburn-brown eyebrows, large slightly upturned almond-shaped muted warm brown eyes with faint red flecks, medium curled lashes, auburn hair falling to the shoulders in bouncy brushed-out waves with side-swept bangs and volume at the crown. half-body shot, cropped at the thigh. White crop top, medium breasts and cleavage with high-waisted denim shorts. Arms behind back, chin level. Embarrassed, shy, gaze slightly averted, hesitant small smile, subtle blush across the cheeks.\n\n#style#\nsharp focus, highly detailed."
       }
     },
-    "4": {
+    "12": {
       "class_type": "LoraLoader",
       "inputs": {
-        "lora_name": "qwen/GTA6-Qwen 2.1.safetensors",
+        "lora_name": "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
         "strength_model": 0.0,
         "strength_clip": 0.0,
         "model": [
@@ -44,20 +44,10 @@
         ]
       }
     },
-    "12": {
-      "class_type": "LoraLoader",
+    "8": {
+      "class_type": "LoadImage",
       "inputs": {
-        "lora_name": "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
-        "strength_model": 0.0,
-        "strength_clip": 0.0,
-        "model": [
-          "4",
-          0
-        ],
-        "clip": [
-          "4",
-          1
-        ]
+        "image": "i2i_input_20261231_222340_279984.png"
       }
     },
     "6": {
@@ -72,15 +62,15 @@
           0
         ],
         "negative_prompt": "",
-        "resolution": 0
-      }
-    },
-    "8": {
-      "class_type": "EmptyLatentImage",
-      "inputs": {
-        "width": 1024,
-        "height": 1536,
-        "batch_size": 1
+        "resolution": 0,
+        "vae": [
+          "3",
+          0
+        ],
+        "images.image_1": [
+          "8",
+          0
+        ]
       }
     },
     "16": {
@@ -97,7 +87,7 @@
     "9": {
       "class_type": "KSampler",
       "inputs": {
-        "seed": 853314094,
+        "seed": 675372075,
         "control_after_generate": "fixed",
         "steps": 45,
         "cfg": 1.0,
@@ -117,8 +107,8 @@
           1
         ],
         "latent_image": [
-          "8",
-          0
+          "6",
+          2
         ]
       }
     },
@@ -142,16 +132,16 @@
           "10",
           0
         ],
-        "filename_prefix": "20261231_High-fashion-commercial-studio-portrait-",
+        "filename_prefix": "20261231_BackgroundPlace-the-subject-directly-in-",
         "extension": "png",
         "steps": 45,
         "cfg": 1.0,
         "modelname_string": "qwen_image_2.1_int8_convrot.safetensors",
         "sampler_name_string": "euler",
         "scheduler_string": "simple",
-        "positive": "High-fashion commercial studio portrait, close-up of a European woman in her early twenties with a direct gaze and her head held level. She has fair skin with neutral undertones and a smooth, even finish, an oval face with a softly defined jawline, a rounded tapered chin, and moderately high cheekbones. Her features include a straight, refined nose with a slightly rounded tip, medium-full lips in a natural rosy tone with subtle lipstick, and softly arched light brown eyebrows framing almond-shaped, slightly hooded muted soft blue eyes accented with mascara and soft eye makeup. Her long ash-blonde hair is worn straight and loose with a centre parting and face-framing layers. \nShe is wearing a white fitted cropped tank top, medium sized breasts showing cleavage with arms relaxed at her side. She is positioned in front of a seamless, plain teal studio backdrop. \n\n\nA focused studio background light projects a subtle diffused soft-edged elliptical glow directly behind creating a slightly lighter halo in the center that smoothly fades into a darker, vignetted colour around the outer edges of the frame. Soft, even key lighting illuminates her face with rich, high-contrast studio tones. Shot on an 85mm lens, 35mm film aesthetic, sharp focus, highly detailed, luxurious, elegant, professional photography.",
+        "positive": "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n#Subject#\n\nEuropean woman in her mid-twenties, fair porcelain skin with a cool pink undertone and a soft luminous finish, oval face with a gently tapered jaw and a small slightly pointed chin, moderately high softly defined cheekbones, straight nose with a narrow bridge and rounded tip, medium-full rose-pink lips with a well-defined cupid's bow, medium-thick softly arched auburn-brown eyebrows, large slightly upturned almond-shaped muted warm brown eyes with faint red flecks, medium curled lashes, auburn hair falling to the shoulders in bouncy brushed-out waves with side-swept bangs and volume at the crown. half-body shot, cropped at the thigh. White crop top, medium breasts and cleavage with high-waisted denim shorts. Arms behind back, chin level. Embarrassed, shy, gaze slightly averted, hesitant small smile, subtle blush across the cheeks.\n\n#style#\nsharp focus, highly detailed.",
         "negative": "",
-        "seed_value": 853314094,
+        "seed_value": 675372075,
         "width": 1024,
         "height": 1536,
         "lossless_webp": true,

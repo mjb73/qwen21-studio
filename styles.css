@@ -2066,3 +2066,42 @@ html[data-theme="photocraft"] .tpl-item:focus-visible { background: #454545; col
 }
 .models-link:hover { color: var(--text, #eee); }
 .model-card .field { margin-bottom: 8px; }
+
+/* Prompt sub-tabs: three compact tabs above the active pane (Prompt / Setup / Post) */
+#promptSubTabs {
+  margin: 0 0 10px;
+  gap: 4px;
+}
+#promptSubTabs .sub-tab-btn {
+  font-size: 16px;
+  padding: 8px 12px;
+  flex: 1 1 0;
+  white-space: nowrap;
+}
+#promptSubTabs .sub-tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+.prompt-pane[hidden] { display: none; }
+#generationSetupPanel .section-header,
+#postAdjustPanel .section-header { display: flex; align-items: baseline; gap: 8px; }
+#genSetupSummary:not(:empty), #postAdjustSummary:not(:empty) { font-size: 12px; }
+
+
+/* An image file dragged over the window — drop anywhere and it becomes Image 1. */
+body.image-drop::after {
+  content: "Drop the image — it becomes Image 1";
+  position: fixed;
+  inset: 8px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+}

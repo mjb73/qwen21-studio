@@ -1,19 +1,19 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x58";
-import { mutableState } from "./state-v2.js?v=x58";
-import * as api from "./api.js?v=x56";
-import * as ui from "./ui.js?v=x58";
-import * as generate from "./generate.js?v=x59";
-import { MAX_SEED } from "./constants.js?v=x56";
-import { initQwenTemplates } from "./qwen-templates.js?v=x59";
-import { setOutputMode } from "./animation.js?v=x56";
-import * as cropper from "./cropper.js?v=x56";
-import * as defaults from "./defaults.js?v=x56";
-import * as models from "./models.js?v=x56";
-import * as postprocess from "./postprocess.js?v=x56";
-import { initBridge, sendRender } from "./bridge.js?v=x56";
-import { initAdjustments } from "./adjustments.js?v=x60";
+import * as state from "./state-v2.js?v=x64";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x64";
+import * as api from "./api.js?v=x64";
+import * as ui from "./ui.js?v=x64";
+import * as generate from "./generate.js?v=x64";
+import { MAX_SEED } from "./constants.js?v=x64";
+import { initQwenTemplates } from "./qwen-templates.js?v=x64";
+import { setOutputMode } from "./animation.js?v=x64";
+import * as cropper from "./cropper.js?v=x64";
+import * as defaults from "./defaults.js?v=x64";
+import * as models from "./models.js?v=x64";
+import * as postprocess from "./postprocess.js?v=x64";
+import { initBridge, sendRender } from "./bridge.js?v=x64";
+import { initAdjustments } from "./adjustments.js?v=x64";
 
 /**
  * A finite number from a field, or the fallback.
@@ -118,7 +118,7 @@ api.fetchConfig()
     return api.fetchModels(initialUnet, initialMode)
       .then(d => {
         if (d.status === "ok") {
-          mutableState.modelUserSettings[initialUnet] = d;
+          mutableState.modelUserSettings[msKey(initialUnet, initialMode)] = d;
           ui.applyPromptDefaultsFromModel(initialUnet, initialMode);
         }
       });
@@ -146,11 +146,13 @@ api.fetchConfig()
     // Pre-load all model defaults in background
     if (mutableState.config?.unet_models) {
       mutableState.config.unet_models.forEach(unet => {
-        api.fetchModels(unet)
-          .then(d => {
-            if (d.status === "ok") mutableState.modelUserSettings[unet] = d;
-          })
-          .catch(() => {}); // background, non-critical
+        ["t2i", "i2i"].forEach(mode => {
+          api.fetchModels(unet, mode)
+            .then(d => {
+              if (d.status === "ok") mutableState.modelUserSettings[msKey(unet, mode)] = d;
+            })
+            .catch(() => {}); // background, non-critical
+        });
       });
     }
     // Pre-load chain defaults
@@ -198,34 +200,19 @@ function updateGauges() {
 updateGauges();
 setInterval(updateGauges, 2000);
 
-// ── Generation Setup concertina ─────────────────
-// Folded by default: the prompt and Generate are the primary interaction and must be reachable in a
-// 430 px column without scrolling. The header keeps naming the setup in force, so a shut section
-// still answers "what will run?" — and the choice is remembered once the user opens it.
-const GEN_SETUP_KEY = "qwen21_genSetupCollapsed";
+// ── Prompt sub-tabs (Prompt / Setup / Post) ─────────────────────────────────────────────────────
+// The three sections used to stack and fold; they are now tabs so the Generate bar stays in reach
+// in the narrow PhotoCraft column. The last sub-tab is remembered.
+const PROMPT_SUBTAB_KEY = "qwen21_promptSubTab";
+const promptSubTabs = document.getElementById("promptSubTabs");
 const genSetupSection = document.getElementById("generationSetupPanel");
-const genSetupToggle = document.getElementById("genSetupToggle");
-const genSetupBody = document.getElementById("genSetupBody");
 const genSetupSummary = document.getElementById("genSetupSummary");
 
-function setGenSetupCollapsed(collapsed, animate) {
-  if (!genSetupSection || !genSetupBody) return;
-  if (!animate) {
-    genSetupBody.style.transition = "none";
-    void genSetupBody.offsetHeight; // commit `none` before the class flips
-  }
-  genSetupSection.classList.toggle("collapsed", collapsed);
-  genSetupToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-  if (!animate) genSetupBody.style.transition = "";
-}
-
-// The one fact worth seeing while the section is shut: mode, model, steps and the shape.
+// The one fact worth seeing on the Setup tab: mode, steps and the shape.
 function updateGenSetupSummary() {
   if (!genSetupSummary) return;
   const model = (state.unetName.value || "").replace(/\.(safetensors|gguf|ckpt|pt)$/i, "");
   const steps = state.promptSteps ? state.promptSteps.value : "";
-  // Order matters: the header truncates, and steps + shape are the numbers worth keeping — the model
-  // name is the one part that can afford to be cut.
   const parts = [
     state.generationMode.value || "T2I",
     steps ? steps + " steps" : "",
@@ -235,24 +222,43 @@ function updateGenSetupSummary() {
   genSetupSummary.textContent = parts.join(" · ");
 }
 
-if (genSetupToggle) {
-  genSetupToggle.addEventListener("click", () => {
-    const collapsed = !genSetupSection.classList.contains("collapsed");
-    setGenSetupCollapsed(collapsed, true);
-    try { localStorage.setItem(GEN_SETUP_KEY, collapsed ? "1" : "0"); } catch (e) {}
+function showPromptSubTab(name) {
+  const panes = document.querySelectorAll("#promptPanel .prompt-pane");
+  if (!panes.length) return;
+  const known = [...panes].some(p => p.dataset.pane === name);
+  const tab = known ? name : "prompt";
+  panes.forEach(p => {
+    const on = p.dataset.pane === tab;
+    p.classList.toggle("active", on);
+    p.hidden = !on;
   });
-  // Programmatic writes (preset applied, defaults restored) fire no events, so the delegated
-  // listeners below cover every field the user touches and the model-change path calls the sync
-  // explicitly.
+  if (promptSubTabs) {
+    promptSubTabs.querySelectorAll(".sub-tab-btn").forEach(b => {
+      const on = b.dataset.ptab === tab;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+  try { localStorage.setItem(PROMPT_SUBTAB_KEY, tab); } catch (e) {}
+  window.dispatchEvent(new CustomEvent("prompt-sub-tab", { detail: { tab } }));
+}
+
+if (promptSubTabs) {
+  promptSubTabs.addEventListener("click", (e) => {
+    const btn = e.target.closest(".sub-tab-btn");
+    if (btn && btn.dataset.ptab) showPromptSubTab(btn.dataset.ptab);
+  });
+}
+if (genSetupSection) {
   ["input", "change"].forEach(ev =>
     genSetupSection.addEventListener(ev, () => updateGenSetupSummary(), true));
-  window.addEventListener("preset-applied", () => updateGenSetupSummary());
-  let saved = null;
-  try { saved = localStorage.getItem(GEN_SETUP_KEY); } catch (e) {}
-  // Absent key = never touched = the default (folded). Present = the user's own decision.
-  if (saved !== null) setGenSetupCollapsed(saved === "1", false);
-  updateGenSetupSummary();
 }
+window.addEventListener("preset-applied", () => updateGenSetupSummary());
+updateGenSetupSummary();
+// A reload comes back to the last sub-tab (Prompt when the key was never written).
+let savedSubTab = "prompt";
+try { savedSubTab = localStorage.getItem(PROMPT_SUBTAB_KEY) || "prompt"; } catch (e) {}
+showPromptSubTab(savedSubTab);
 
 // ── Preset on model change ─────────────────
 state.unetName.addEventListener("change", () => {
@@ -270,7 +276,7 @@ state.unetName.addEventListener("change", () => {
   api.fetchModels(unet, mode)
     .then(data => {
       if (data.status !== "ok") return;
-      mutableState.modelUserSettings[unet] = data;
+      mutableState.modelUserSettings[msKey(unet, mode)] = data;
       // Populate the visible prompt-tab fields for the chosen model+mode
       ui.applyPromptDefaultsFromModel(unet, mode);
       ui.fillLoras(data.loras || ["none"]);
@@ -376,16 +382,22 @@ if (state.arInput) {
 }
 
 // ── Image upload ───────────────────────────
-state.inputImage.addEventListener("change", () => {
-  const file = state.inputImage.files[0];
-  if (!file) return;
+// A picture from disk — file picker, clipboard paste or a file dropped on the window — becomes
+// image 1. One place so the three paths cannot drift apart.
+function takeImageFile(file) {
   renderSource.from_photocraft = false;
   renderSource.doc = "";
   if (state.pcSource) state.pcSource.checked = false;
   mutableState.i2iArTouched = false;   // a new picture resets the ratio to its own
-  // A picture picked from disk carries no layer references: image_2+ came from the editor's layers.
+  // A picture from disk carries no layer references: image_2+ came from the editor's layers.
   generate.clearReferences();
-  generate.handleImageUpload(file);
+  return generate.handleImageUpload(file);
+}
+
+state.inputImage.addEventListener("change", () => {
+  const file = state.inputImage.files[0];
+  if (!file) return;
+  takeImageFile(file);
 });
 
 // ── Clipboard paste ────────────────────────
@@ -410,16 +422,65 @@ document.addEventListener("paste", (e) => {
           ui.updateDimensionVisibility();
           ui.applyPromptDefaultsForMode("I2I");
         }
-        renderSource.from_photocraft = false;
-        renderSource.doc = "";
-        if (state.pcSource) state.pcSource.checked = false;
-        mutableState.i2iArTouched = false;
-        generate.handleImageUpload(file);
+        takeImageFile(file);
         ui.showToast("Image pasted from clipboard", "success");
         break;
       }
     }
   }
+});
+
+// ── Dropping an image file on the window ───
+// A picture dragged out of the file manager (Dolphin, Nautilus, Finder …) arrives as
+// dataTransfer.files; dropping it does exactly what pasting it does — image 1 is uploaded and the
+// mode moves to I2I. A drag that carries no image file (a link, a pose card, text) is left alone.
+function droppedImageFile(dt) {
+  const files = Array.from((dt && dt.files) || []);
+  if (!files.length) return null;
+  return files.find(f => /^image\//.test(f.type))
+    || files.find(f => /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(f.name)) || null;
+}
+// During dragover only items is readable (not files), so the "is this an image?" test uses the
+// item's MIME type and accepts an unknown type — the drop handler is the one that decides.
+function dragCarriesImageFile(dt) {
+  const types = Array.from((dt && dt.types) || []);
+  if (!types.includes("Files")) return false;
+  const items = Array.from((dt && dt.items) || []);
+  return !items.length || items.some(it => it.kind === "file" && (!it.type || /^image\//.test(it.type)));
+}
+document.addEventListener("dragenter", (e) => {
+  if (!dragCarriesImageFile(e.dataTransfer)) return;
+  e.preventDefault();
+  document.body.classList.add("image-drop");
+});
+document.addEventListener("dragover", (e) => {
+  if (!dragCarriesImageFile(e.dataTransfer)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "copy";
+  document.body.classList.add("image-drop");
+});
+document.addEventListener("dragleave", (e) => {
+  if (e.relatedTarget && e.target !== document && e.target !== document.body) return;
+  document.body.classList.remove("image-drop");
+});
+document.addEventListener("drop", (e) => {
+  document.body.classList.remove("image-drop");
+  const file = droppedImageFile(e.dataTransfer);
+  if (!file) return;
+  e.preventDefault();
+  if (!generate.takesImageInput(state.unetName.value, state.clipType && state.clipType.value)) {
+    ui.showToast("This model writes from text only — no image was added", "error");
+    return;
+  }
+  if (state.generationMode.value !== "I2I") {
+    state.generationMode.value = "I2I";
+    ui.updateInputImageVisibility();
+    ui.updatePromptFieldVisibility();
+    ui.updateDimensionVisibility();
+    ui.applyPromptDefaultsForMode("I2I");
+  }
+  takeImageFile(file);
+  ui.showToast("Image dropped — uploaded as Image 1", "success");
 });
 
 // ── Auto-resize textarea ─────────────────
@@ -432,7 +493,7 @@ if (typeof ResizeObserver !== "undefined") {
 
 // ── Resolve model default (user override > preset > fallback) ──
 function resolveModelDefault(unet, field, fallback) {
-  const data = mutableState.modelUserSettings[unet];
+  const data = getModelData(unet);
   if (data?.user_settings && data.user_settings[field] !== undefined) return data.user_settings[field];
   if (data?.preset && data.preset[field] !== undefined) return data.preset[field];
   return fallback;
@@ -470,6 +531,14 @@ if (state.pcSource) {
   state.pcSource.addEventListener("change", async () => {
     if (state.inputImage) state.inputImage.disabled = state.pcSource.checked;
     if (!state.pcSource.checked) {
+      // Drop the pulled picture and its references: otherwise Generate silently reuses them.
+      mutableState.inputImageFilename = null;
+      mutableState.sourceImageSize = null;
+      mutableState.detectedImageAR = null;
+      mutableState.sourceOrigin = null;
+      mutableState.i2iArTouched = false;
+      try { generate.clearReferences(); } catch (e) { /* no refs */ }
+      if (state.inputImage) state.inputImage.value = "";
       state.status.value = "Input image: choose a file.";
       return;
     }
@@ -526,12 +595,12 @@ state.btnGenerate.addEventListener("click", async () => {
   }
 
   // Ensure model defaults are loaded
-  let modelData = mutableState.modelUserSettings[unet];
+  const _genModeKey = mode === "I2I" ? "i2i" : "t2i";
+  let modelData = mutableState.modelUserSettings[msKey(unet, _genModeKey)];
   if (!modelData || !modelData.preset) {
     try {
-      const modeKey = mode === "I2I" ? "i2i" : "t2i";
-      modelData = await api.fetchModels(unet, modeKey);
-      if (modelData.status === "ok") mutableState.modelUserSettings[unet] = modelData;
+      modelData = await api.fetchModels(unet, _genModeKey);
+      if (modelData.status === "ok") mutableState.modelUserSettings[msKey(unet, _genModeKey)] = modelData;
     } catch (e) {
       console.warn("[Generate] Could not fetch model defaults:", e);
     }
@@ -667,15 +736,15 @@ state.btnGenerate.addEventListener("click", async () => {
     // Stage 1 parameters — read from Phase 1 panel (user may have tweaked them)
     job.snapshot.sampler = (state.chainPromptP1Sampler && state.chainPromptP1Sampler.value) || stage1Config.sampler || "euler";
     job.snapshot.scheduler = (state.chainPromptP1Scheduler && state.chainPromptP1Scheduler.value) || stage1Config.scheduler || "simple";
-    job.snapshot.steps = parseInt(state.chainPromptP1Steps?.value) ?? stage1Config.steps ?? 8;
-    job.snapshot.cfg = parseFloat(state.chainPromptP1CFG?.value) ?? stage1Config.cfg ?? 1.0;
-    job.snapshot.denoise = parseFloat(state.chainPromptP1Denoise?.value) ?? stage1Config.denoise ?? 1.0;
-    job.snapshot.mp = parseFloat(state.chainPromptP1MP?.value) ?? stage1Config.mp ?? 1.54;
+    job.snapshot.steps = Number.isFinite(parseInt(state.chainPromptP1Steps?.value, 10)) ? parseInt(state.chainPromptP1Steps.value, 10) : (stage1Config.steps ?? 8);
+    job.snapshot.cfg = Number.isFinite(parseFloat(state.chainPromptP1CFG?.value)) ? parseFloat(state.chainPromptP1CFG.value) : (stage1Config.cfg ?? 1.0);
+    job.snapshot.denoise = Number.isFinite(parseFloat(state.chainPromptP1Denoise?.value)) ? parseFloat(state.chainPromptP1Denoise.value) : (stage1Config.denoise ?? 1.0);
+    job.snapshot.mp = Number.isFinite(parseFloat(state.chainPromptP1MP?.value)) ? parseFloat(state.chainPromptP1MP.value) : (stage1Config.mp ?? 1.54);
     job.snapshot.ar = (state.chainPromptP1AR?.value) || stage1Config.ar || "9:16";
     job.snapshot.lora1_name = (state.chainPromptP1Lora1Name?.value) || stage1Config.lora1_name || "none";
-    job.snapshot.lora1_strength = parseFloat(state.chainPromptP1Lora1Strength?.value) ?? stage1Config.lora1_strength ?? 0.0;
+    job.snapshot.lora1_strength = Number.isFinite(parseFloat(state.chainPromptP1Lora1Strength?.value)) ? parseFloat(state.chainPromptP1Lora1Strength.value) : (stage1Config.lora1_strength ?? 0.0);
     job.snapshot.lora2_name = (state.chainPromptP1Lora2Name?.value) || stage1Config.lora2_name || "none";
-    job.snapshot.lora2_strength = parseFloat(state.chainPromptP1Lora2Strength?.value) ?? stage1Config.lora2_strength ?? 0.0;
+    job.snapshot.lora2_strength = Number.isFinite(parseFloat(state.chainPromptP1Lora2Strength?.value)) ? parseFloat(state.chainPromptP1Lora2Strength.value) : (stage1Config.lora2_strength ?? 0.0);
     job.snapshot.seed = state.seed.value;
 
     job.snapshot.dimension_mode = "MP + AR";
@@ -694,18 +763,18 @@ state.btnGenerate.addEventListener("click", async () => {
         // Capture live Phase 2 panel overrides (user may have tweaked them)
         sampler: (state.chainPromptP2Sampler && state.chainPromptP2Sampler.value) || stage2Config.sampler || "euler",
         scheduler: (state.chainPromptP2Scheduler && state.chainPromptP2Scheduler.value) || stage2Config.scheduler || "simple",
-        steps: parseInt(state.chainPromptP2Steps?.value) ?? stage2Config.steps ?? 8,
-        cfg: parseFloat(state.chainPromptP2CFG?.value) ?? stage2Config.cfg ?? 1.0,
-        denoise: parseFloat(state.chainPromptP2Denoise?.value) ?? stage2Config.denoise ?? 0.5,
+        steps: Number.isFinite(parseInt(state.chainPromptP2Steps?.value, 10)) ? parseInt(state.chainPromptP2Steps.value, 10) : (stage2Config.steps ?? 8),
+        cfg: Number.isFinite(parseFloat(state.chainPromptP2CFG?.value)) ? parseFloat(state.chainPromptP2CFG.value) : (stage2Config.cfg ?? 1.0),
+        denoise: Number.isFinite(parseFloat(state.chainPromptP2Denoise?.value)) ? parseFloat(state.chainPromptP2Denoise.value) : (stage2Config.denoise ?? 0.5),
         upscale: (() => {
-          const p1MP = parseFloat(state.chainPromptP1MP?.value) ?? stage1Config.mp ?? 1.54;
-          const p2TargetMP = parseFloat(state.chainPromptP2TargetMP?.value) ?? p1MP;
-          return Math.sqrt(p2TargetMP / p1MP);
+          const p1MP = Number.isFinite(parseFloat(state.chainPromptP1MP?.value)) ? parseFloat(state.chainPromptP1MP.value) : (stage1Config.mp ?? 1.54);
+          const p2TargetMP = Number.isFinite(parseFloat(state.chainPromptP2TargetMP?.value)) ? parseFloat(state.chainPromptP2TargetMP.value) : p1MP;
+          return p1MP > 0 ? Math.sqrt(Math.max(0.01, p2TargetMP) / p1MP) : 1.0;
         })(),
         lora1_name: (state.chainPromptP2Lora1Name?.value) || stage2Config.lora1_name || "none",
-        lora1_strength: parseFloat(state.chainPromptP2Lora1Strength?.value) ?? stage2Config.lora1_strength ?? 0.0,
+        lora1_strength: Number.isFinite(parseFloat(state.chainPromptP2Lora1Strength?.value)) ? parseFloat(state.chainPromptP2Lora1Strength.value) : (stage2Config.lora1_strength ?? 0.0),
         lora2_name: (state.chainPromptP2Lora2Name?.value) || stage2Config.lora2_name || "none",
-        lora2_strength: parseFloat(state.chainPromptP2Lora2Strength?.value) ?? stage2Config.lora2_strength ?? 0.0,
+        lora2_strength: Number.isFinite(parseFloat(state.chainPromptP2Lora2Strength?.value)) ? parseFloat(state.chainPromptP2Lora2Strength.value) : (stage2Config.lora2_strength ?? 0.0),
       }
     };
     job.snapshot.upscale = job.chainConfig.stage2.upscale;

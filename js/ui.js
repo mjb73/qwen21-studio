@@ -1,11 +1,11 @@
 /* ui.js — helper functions (toast, autoResizeTextarea, bindRange, cursor glow, tab switching, etc.) */
 
-import * as state from "./state-v2.js?v=x58";
-import { mutableState } from "./state-v2.js?v=x58";
-import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x56";
-import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims, i2iAspectMatchesSource } from "./dimensions.js?v=x58";
-import { updateDimensionVisibility } from "./dimensions.js?v=x58";
-import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x56";
+import * as state from "./state-v2.js?v=x64";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x64";
+import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x64";
+import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims, i2iAspectMatchesSource } from "./dimensions.js?v=x64";
+import { updateDimensionVisibility } from "./dimensions.js?v=x64";
+import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x64";
 
 export { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, updateDimensionVisibility, snapI2IDims, i2iAspectMatchesSource };
 
@@ -383,7 +383,7 @@ function _populateChainPanels(reversed, cd) {
   if (state.chainPromptP1AR) state.chainPromptP1AR.value = stage1.ar || "9:16";
 
   const p1Loras = (ernieUpscale
-    ? mutableState.modelUserSettings["ernie-image-turbo.safetensors"]
+    ? (getModelData("ernie-image-turbo.safetensors", "i2i") || mutableState.modelUserSettings["ernie-image-turbo.safetensors"])
     : (krea2ToErnie
     ? mutableState.modelUserSettings["krea2_turbo_fp8_scaled.safetensors"]
     : (ernieToKrea2
@@ -426,7 +426,7 @@ function _populateChainPanels(reversed, cd) {
 }
 
 export function applyPromptDefaultsFromModel(unet, mode) {
-  const data = mutableState.modelUserSettings[unet];
+  const data = mutableState.modelUserSettings[msKey(unet, mode)] || mutableState.modelUserSettings[unet];
   if (!data) return; // will be called again after fetch
 
   const preset = data.preset || {};
@@ -551,7 +551,7 @@ export function applyPreset(unet) {
   return fetchModels(unet, mode)
     .then(data => {
       if (data.status !== "ok") return;
-      mutableState.modelUserSettings[unet] = data;
+      mutableState.modelUserSettings[msKey(unet, mode)] = data;
       fillLoras(data.loras);
       if (data.preset) {
         const p = data.preset;

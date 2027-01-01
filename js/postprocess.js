@@ -1,8 +1,8 @@
 /* postprocess.js — pixel-accurate live post-process preview */
 
-import * as state from "./state-v2.js?v=x58";
-import { showToast, bindRange } from "./ui.js?v=x58";
-import { processImage } from "./api.js?v=x56";
+import * as state from "./state-v2.js?v=x64";
+import { showToast, bindRange } from "./ui.js?v=x64";
+import { processImage } from "./api.js?v=x64";
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));

@@ -7,10 +7,10 @@
  * them back and the server writes config.json (plus the presets/lists the rest of the app reads).
  */
 
-import * as state from "./state-v2.js?v=x58";
-import { mutableState } from "./state-v2.js?v=x58";
-import { fetchRegistry, saveRegistry, detectComfy, fetchConfig } from "./api.js?v=x56";
-import { showToast, fillSelect, fillModelSelect } from "./ui.js?v=x58";
+import * as state from "./state-v2.js?v=x64";
+import { mutableState } from "./state-v2.js?v=x64";
+import { fetchRegistry, saveRegistry, detectComfy, fetchConfig } from "./api.js?v=x64";
+import { showToast, fillSelect, fillModelSelect } from "./ui.js?v=x64";
 
 let reg = null;          // last /api/registry payload
 let dirty = false;       // unsaved edits exist
@@ -378,10 +378,12 @@ function scan() {
   // Re-read the folder with the path as typed, without saving the registry first.
   const root = el("modelsComfyRoot").value.trim();
   if (root && reg && root !== reg.paths.comfy_root) {
+    // collect() keeps edits the user made to the model cards; the old code posted the stale `reg`.
+    const edited = typeof collect === "function" ? collect() : null;
     const body = {
-      paths: { ...reg.paths, comfy_root: root },
-      model_dirs: reg.model_dirs || {},
-      models: (reg.models || []).map(m => ({ ...m })),
+      paths: { ...(edited?.paths || reg.paths), comfy_root: root },
+      model_dirs: edited?.model_dirs || reg.model_dirs || {},
+      models: edited?.models || (reg.models || []).map(m => ({ ...m })),
     };
     el("modelsFolderStatus").textContent = "Scanning " + root + " …";
     saveRegistry(body).then(data => {
@@ -391,6 +393,7 @@ function scan() {
         return;
       }
       reg = data;
+      dirty = false;
       renderFolders();
       renderList();
       refreshAppFromRegistry(data);

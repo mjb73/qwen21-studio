@@ -16,13 +16,10 @@
  * hidden ones otherwise, and unticking hides them (they stay in the stack — nothing is deleted).
  */
 
-import { showToast } from "./ui.js?v=x58";
+import { showToast } from "./ui.js?v=x64";
 
-const LABEL = { vibrance: "Vibrance", curves: "Curves", macro: "Finish", hair_edge: "Hair" };
-// Element ids are built from the KIND, not the display label: the HTML has adjustMacroOn /
-// adjustMacroBtn, so building the id from LABEL ("Finish") found nothing and left the Finish
-// checkbox and its button unwired — the box looked unticked while the standing pref stayed on.
-const ID_SUFFIX = { vibrance: "Vibrance", curves: "Curves", macro: "Macro", hair_edge: "Hair" };
+const LABEL = { vibrance: "Vibrance", curves: "Curves" };
+const ID_SUFFIX = { vibrance: "Vibrance", curves: "Curves" };
 const boxId = (kind) => "adjust" + ID_SUFFIX[kind] + "On";
 const btnId = (kind) => "adjust" + ID_SUFFIX[kind] + "Btn";
 const TIMEOUT_MS = 180000;
@@ -48,6 +45,7 @@ function ask(payload, timeoutMs = TIMEOUT_MS) {
     };
     function onMessage(ev) {
       const d = ev.data;
+      if (ev.source !== window.parent) return;
       if (!d || d.type !== "photocraft-ai-postprocess" || d.id !== id) return;
       if (d.error) finish(reject, new Error(d.error));
       else finish(resolve, d);
@@ -73,8 +71,7 @@ function paint(res) {
     const box = el(boxId(kind));
     if (box) box.checked = !!prefs[kind];
   }
-  // Hair edge is a Finish preference, not a visible layer: it does not belong in the header list.
-  const on = Object.keys(LABEL).filter((k) => k !== "hair_edge" && (kinds[k] || {}).visible).map((k) => LABEL[k]);
+  const on = Object.keys(LABEL).filter((k) => (kinds[k] || {}).visible).map((k) => LABEL[k]);
   const summary = el("postAdjustSummary");
   if (summary) summary.textContent = on.length ? on.join(" · ") : "off";
 }
@@ -99,11 +96,11 @@ async function refresh(retries = 1) {
 /* ── Actions ───────────────────────────────────────────────────────────────────────────────── */
 function setBusy(on) {
   busy = on;
-  ["adjustVibranceBtn", "adjustCurvesBtn", "adjustMacroBtn"].forEach((id) => {
+  ["adjustVibranceBtn", "adjustCurvesBtn"].forEach((id) => {
     const b = el(id);
     if (b) { b.disabled = on; b.classList.toggle("busy", on); }
   });
-  ["adjustVibranceOn", "adjustCurvesOn", "adjustMacroOn", "adjustHairOn"].forEach((id) => {
+  ["adjustVibranceOn", "adjustCurvesOn"].forEach((id) => {
     const c = el(id);
     if (c) c.disabled = on;
   });
@@ -112,6 +109,9 @@ function setBusy(on) {
 async function act(payload) {
   if (busy) return;
   setBusy(true);
+  const summary = el("postAdjustSummary");
+  const before = summary ? summary.textContent : "";
+  if (summary) summary.textContent = "working…";
   try {
     const res = await ask(payload);
     // A checkbox tick needs no popup: the box itself shows the new state. Only the buttons'
@@ -120,7 +120,8 @@ async function act(payload) {
   } catch (e) {
     showToast(e.message, "error");
   } finally {
-    await refresh();
+    const res = await refresh();
+    if (!res && summary) summary.textContent = before;   // keep the old summary if the answer failed
     setBusy(false);
   }
 }
@@ -128,16 +129,12 @@ async function act(payload) {
 /* ── Wiring ────────────────────────────────────────────────────────────────────────────────── */
 export function initAdjustments() {
   const section = el("postAdjustPanel");
-  const toggle = el("postAdjustToggle");
-  if (!section || !toggle) return;
+  if (!section) return;
 
-  toggle.addEventListener("click", () => {
-    const collapsed = !section.classList.contains("collapsed");
-    section.classList.toggle("collapsed", collapsed);
-    toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    // Opening it is the moment the answer matters: read the document then, not on load, so the
-    // boxes are right even if the picture was changed in PhotoCraft meanwhile.
-    if (!collapsed) refresh();
+  // Opening the Post sub-tab is the moment the answer matters: read the document then, so the
+  // boxes are right even if the picture was changed in PhotoCraft meanwhile.
+  window.addEventListener("prompt-sub-tab", (ev) => {
+    if (ev.detail && ev.detail.tab === "post") refresh();
   });
 
   for (const kind of Object.keys(LABEL)) {
@@ -147,8 +144,7 @@ export function initAdjustments() {
     if (box) {
       box.addEventListener("change", () => {
         // Busy means another ask is in flight: put the box back to the standing choice instead of
-        // dropping the click silently — a tick that ignored the user is how Finish ran on a render
-        // that was meant to arrive without it.
+        // dropping the click silently.
         if (busy) {
           box.checked = !!lastPrefs[kind];
           showToast("Another Post-processing step is still running — try again in a moment.", "error");

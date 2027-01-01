@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ComfyUI Generator</title>
-  <link rel="stylesheet" href="/styles.css?v=x59">
+  <link rel="stylesheet" href="/styles.css?v=x64">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
 </head>
@@ -68,10 +68,15 @@
       </div>
     </div>
 
-    <!-- Prompt Tab -->
+    <!-- Prompt Tab: three sub-tabs (Prompt / Generation Setup / Post-processing) instead of three
+         stacked sections — the Generate bar below stays in reach in the narrow PhotoCraft column. -->
     <div class="tab-panel active" id="promptPanel">
-      <div class="glass-panel">
-        <div class="section-header">Prompt</div>
+      <div class="sub-tabs" id="promptSubTabs" role="tablist" aria-label="Prompt workspace">
+        <button type="button" class="sub-tab-btn active" data-ptab="prompt" role="tab" aria-selected="true">Prompt</button>
+        <button type="button" class="sub-tab-btn" data-ptab="setup" role="tab" aria-selected="false">Setup</button>
+        <button type="button" class="sub-tab-btn" data-ptab="post" role="tab" aria-selected="false">Post</button>
+      </div>
+      <div class="glass-panel prompt-pane active" data-pane="prompt">
         <div class="field">
           <div class="label-row">
             <label for="positivePrompt">Positive Prompt</label>
@@ -91,19 +96,9 @@
         </div>
       </div>
 
-      <div class="glass-panel concertina collapsed" id="generationSetupPanel">
-        <!-- Folded by default: in the narrow PhotoCraft column the prompt and Generate must stay in
-             reach without scrolling. The header still names the setup in force while the body is shut. -->
-        <button type="button" class="concertina-toggle" id="genSetupToggle"
-                aria-expanded="false" aria-controls="genSetupBody">
-          <span class="section-header">Generation Setup</span>
-          <span class="concertina-right">
-            <span class="concertina-summary" id="genSetupSummary"></span>
-            <span class="concertina-chevron" aria-hidden="true"></span>
-          </span>
-        </button>
-        <div class="concertina-body" id="genSetupBody">
-          <div class="concertina-body-inner">
+      <div class="glass-panel prompt-pane" id="generationSetupPanel" data-pane="setup" role="tabpanel" aria-label="Generation Setup" hidden>
+        <div class="section-header">Generation Setup <span class="concertina-summary" id="genSetupSummary"></span></div>
+        <div id="genSetupBody">
 
         <div class="field">
           <label>Generation Mode</label>
@@ -378,54 +373,33 @@
               <button class="btn secondary" id="btnResetPrompt"
                       title="Reload the saved defaults for this model and mode">Reset to saved defaults</button>
             </div>
-          </div>
         </div>
       </div>
 
       <!-- Post-processing: the finishing moves that act on the picture open in PhotoCraft, not on the
-           render — adjustment layers above its active layer, no parameters. Folded by default: this
-           is the last thing before exporting, not part of what Generate runs. -->
-      <div class="glass-panel concertina collapsed" id="postAdjustPanel">
-        <button type="button" class="concertina-toggle" id="postAdjustToggle"
-                aria-expanded="false" aria-controls="postAdjustBody">
-          <span class="section-header">Post-processing</span>
-          <span class="concertina-right">
-            <span class="concertina-summary" id="postAdjustSummary">off</span>
-            <span class="concertina-chevron" aria-hidden="true"></span>
-          </span>
-        </button>
-        <div class="concertina-body" id="postAdjustBody">
-          <div class="concertina-body-inner">
+           render — adjustment layers above its active layer, no parameters. Its own sub-tab: the last
+           thing before exporting, not part of what Generate runs. -->
+      <div class="glass-panel prompt-pane" id="postAdjustPanel" data-pane="post" role="tabpanel" aria-label="Post-processing" hidden>
+        <div class="section-header">Post-processing <span class="concertina-summary" id="postAdjustSummary">off</span></div>
+        <div id="postAdjustBody">
             <!-- One row: each item is a checkbox (left ticked = finish every new picture with it)
                  and the layer's name as the button that adds another one to what is open now. -->
             <div class="adjust-row">
               <div class="adjust-item">
                 <label class="adjust-check" title="Tick to finish every new picture with Vibrance">
-                  <input type="checkbox" id="adjustVibranceOn">
+                  <input type="checkbox" id="adjustVibranceOn" aria-label="Finish every new picture with Vibrance">
                 </label>
                 <button type="button" class="btn secondary adjust-add" id="adjustVibranceBtn"
                         title="Add a Vibrance layer above the active layer">Vibrance</button>
               </div>
               <div class="adjust-item">
                 <label class="adjust-check" title="Tick to finish every new picture with Curves">
-                  <input type="checkbox" id="adjustCurvesOn">
+                  <input type="checkbox" id="adjustCurvesOn" aria-label="Finish every new picture with Curves">
                 </label>
                 <button type="button" class="btn secondary adjust-add" id="adjustCurvesBtn"
                         title="Add a Curves layer above the active layer">Curves</button>
               </div>
-              <div class="adjust-item">
-                <label class="adjust-check" title="Tick to finish every new picture with Finish (warm backdrop + layered PSD beside the render)">
-                  <input type="checkbox" id="adjustMacroOn">
-                </label>
-                <button type="button" class="btn secondary adjust-add" id="adjustMacroBtn"
-                        title="Apply Finish to the picture open in PhotoCraft and save its PSD">Finish</button>
-              </div>
-              <!-- Finish's subject mask: PixelMatte hair edge (default on) instead of the SAM3 lasso. -->
-              <label class="adjust-check" title="Finish hair edge: subject masks use the PixelMatte hair matte (cleaner wispy hair, about a minute)" style="font-size:11px;color:var(--muted);gap:4px;display:inline-flex;align-items:center">
-                <input type="checkbox" id="adjustHairOn">Hair
-              </label>
             </div>
-          </div>
         </div>
       </div>
 
@@ -617,13 +591,6 @@
           </div>
         </div>
 
-        <!-- Auto Post-Process toggle for chain mode -->
-        <div class="chain-columns" id="chainAutoPPRow">
-          <div class="field" style="flex-direction:row;align-items:center;gap:8px;">
-            <input type="checkbox" id="chainAutoPostProcess" style="width:auto;">
-            <label for="chainAutoPostProcess" style="margin:0;cursor:pointer;">Auto-apply post-processing on each image in queue</label>
-          </div>
-        </div>
 
         <div id="defaultsModelSections">
         <!-- Sampling -->
@@ -841,6 +808,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/js/main.js?v=x62"></script>
+  <script type="module" src="/js/main.js?v=x64"></script>
 </body>
 </html>

@@ -4,6 +4,8 @@
 import asyncio
 import json
 import os
+import shutil
+import tempfile
 import signal
 import subprocess
 import sys
@@ -37,21 +39,41 @@ IMAGE_BROWSER_PORT = int(os.environ.get("IMAGE_BROWSER_PORT", "5000"))
 USER_SETTINGS_PATH = os.path.join(PROJECT_ROOT, "user_settings.json")
 
 
+_SETTINGS_LOCK = threading.Lock()
+
+
 def _load_user_settings():
     if os.path.exists(USER_SETTINGS_PATH):
         try:
             with open(USER_SETTINGS_PATH, "r") as f:
-                return json.load(f)
+                data = json.load(f)
+            if isinstance(data, dict):
+                return data
         except Exception:
-            pass
+            # Keep the unreadable file instead of silently treating it as empty (which would
+            # wipe every saved preference on the next write).
+            try:
+                shutil.copy2(USER_SETTINGS_PATH, USER_SETTINGS_PATH + ".corrupt")
+            except OSError:
+                pass
     return {"model_settings": {}}
 
 
 def _save_user_settings(settings):
+    tmp = ""
     try:
-        with open(USER_SETTINGS_PATH, "w") as f:
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(USER_SETTINGS_PATH) or ".", suffix=".tmp")
+        with os.fdopen(fd, "w") as f:
             json.dump(settings, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, USER_SETTINGS_PATH)
     except Exception as e:
+        if tmp:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
         print(f"[WARN] Could not save user settings: {e}")
 
 
@@ -68,7 +90,7 @@ def _load_ui_state():
 def _save_ui_state(updates):
     settings = _load_user_settings()
     ui_state = settings.get("ui_state", {})
-    ui_state.update({k: v for k, v in updates.items() if v})
+    ui_state.update({k: v for k, v in updates.items() if v is not None})
     settings["ui_state"] = ui_state
     _save_user_settings(settings)
     return ui_state
@@ -116,7 +138,13 @@ def _migrate_legacy_settings(settings):
     return settings
 
 
+def _norm_mode(mode) -> str:
+    m = str(mode or "t2i").lower()
+    return m if m in ("t2i", "i2i") else "t2i"
+
+
 def get_model_defaults(unet_name, mode="t2i"):
+    mode = _norm_mode(mode)
     settings = _load_user_settings()
     settings = _migrate_legacy_settings(settings)
     preset = shared.get_preset(unet_name)
@@ -126,6 +154,8 @@ def get_model_defaults(unet_name, mode="t2i"):
 
 
 def save_model_defaults(unet_name, mode, defaults):
+    mode = _norm_mode(mode)
+    defaults = {k: v for k, v in dict(defaults or {}).items() if k in PERSISTED_DEFAULT_KEYS}
     settings = _load_user_settings()
     settings = _migrate_legacy_settings(settings)
     if "model_settings" not in settings:
@@ -289,12 +319,18 @@ def get_chain_defaults(direction="forward"):
     settings = _load_user_settings()
     settings = _migrate_legacy_settings(settings)
     stored = settings.get("model_settings", {}).get("chain", {})
-    if direction in stored:
-        return stored[direction]
-    return _CHAIN_PRESETS.get(direction, _CHAIN_PRESETS["forward"])
+    default = _CHAIN_PRESETS.get(direction, _CHAIN_PRESETS["forward"])
+    cand = stored.get(direction) if isinstance(stored, dict) else None
+    if isinstance(cand, dict) and isinstance(cand.get("stage1"), dict) and isinstance(cand.get("stage2"), dict):
+        return {stage: {**default.get(stage, {}), **cand.get(stage, {})} for stage in ("stage1", "stage2")}
+    return default
 
 
 def save_chain_defaults(direction, stage1, stage2):
+    stage1 = dict(stage1 or {})
+    stage2 = dict(stage2 or {})
+    if not isinstance(stage1.get("unet_name"), str) or not isinstance(stage2.get("unet_name"), str):
+        raise ValueError("chain stage1/stage2 need a unet_name")
     settings = _load_user_settings()
     settings = _migrate_legacy_settings(settings)
     if "model_settings" not in settings:
@@ -359,6 +395,10 @@ def _prune_resized(max_age: float = 6 * 3600) -> None:
         meta = _generation_meta.get(pid) or {}
         if now - meta.get("start", now) > max_age:
             _drop_resized(pid)
+            _generation_meta.pop(pid, None)
+    for pid, meta in list(_generation_meta.items()):
+        if now - (meta or {}).get("start", now) > max_age:
+            _generation_meta.pop(pid, None)
     _sweep_resized_files()
 
 
@@ -404,6 +444,16 @@ _last_durations = []  # rolling window of last 5 successful generation times
 # ── Pydantic models ──────────────────────────────────────────────
 
 
+def _safe_input_name(name: str) -> Optional[str]:
+    """A filename inside ComfyUI's input dir, or None when it tries to escape."""
+    n = os.path.basename(str(name or "").strip())
+    if not n or n != str(name).strip() or "/" in n or "\\" in n or n in (".", ".."):
+        return None
+    root = os.path.realpath(shared.COMFY_INPUT_DIR)
+    full = os.path.realpath(os.path.join(root, n))
+    return n if full.startswith(root + os.sep) else None
+
+
 class GenerateRequest(BaseModel):
     positive_prompt: str
     generation_mode: str = "T2I"
@@ -411,26 +461,26 @@ class GenerateRequest(BaseModel):
     # Extra references (image_2 .. image_N) for the Qwen-Image 2.1 multi-image edit.
     reference_images: Optional[List[str]] = None
     dimension_mode: str = "Direct"
-    mp: float = 1.54
+    mp: float = Field(1.54, ge=0.05, le=16.0)
     ar: str = "9:16"
-    width: int = 832
-    height: int = 1664
+    width: int = Field(832, ge=64, le=8192)
+    height: int = Field(1664, ge=64, le=8192)
     seed: int = 42
-    denoise: float = 1.0
-    steps: int = 8
-    cfg: float = 1.0
+    denoise: float = Field(1.0, ge=0.0, le=1.0)
+    steps: int = Field(8, ge=1, le=100)
+    cfg: float = Field(1.0, ge=0.0, le=30.0)
     scheduler: str = "simple"
     sampler: str = "euler"
     lora1_name: str = "none"
-    lora1_strength: float = 0.35
+    lora1_strength: float = Field(0.35, ge=-2.0, le=2.0)
     lora2_name: str = "none"
-    lora2_strength: float = 0.0
+    lora2_strength: float = Field(0.0, ge=-2.0, le=2.0)
     unet_name: str = "qwen_image_2.1_int8_convrot.safetensors"
     clip_name: str = "qwen3vl_8b_int8_convrot.safetensors"
     clip_type: str = "qwen_image"
     vae_name: str = "qwen_image_2.1_vae_bf16.safetensors"
-    upscale: float = 1.0
-    pag_scale: float = 0.0
+    upscale: float = Field(1.0, ge=1.0, le=4.0)
+    pag_scale: float = Field(0.0, ge=0.0, le=10.0)
 
 
 class CalcDimensionsRequest(BaseModel):
@@ -526,7 +576,7 @@ shared.scan_loras()
 
 
 @app.get("/api/config")
-async def handle_config():
+def handle_config():
     default_unet = shared.DEFAULT_UNET
     preset = shared.get_preset(default_unet)
     unet_info = shared.get_unet_model_info()
@@ -583,7 +633,8 @@ async def handle_config():
 
 
 @app.get("/api/models")
-async def handle_models(current_unet: str = "", mode: str = "t2i"):
+def handle_models(current_unet: str = "", mode: str = "t2i"):
+    mode = _norm_mode(mode)
     result = shared.refresh_models(current_unet)
     if current_unet:
         result["preset"] = get_model_defaults(current_unet, mode)
@@ -597,17 +648,20 @@ async def handle_models(current_unet: str = "", mode: str = "t2i"):
 # caches the newest value for the job this server submitted; /api/status and /api/progress read
 # that cache, so polling never touches ComfyUI's socket.
 PROGRESS = {"prompt_id": None, "value": 0, "max": 0, "updated": 0.0}
+_PROGRESS_BY_JOB = {}       # prompt_id -> {"value", "max", "updated"}
+_PROGRESS_LOCK = threading.Lock()
 CURRENT_JOB = {"prompt_id": None}
 PROGRESS_MIN_MAX = 2        # max == 1 events are one-shot nodes (loaders, encodes), not the sampler
 
 
-def _progress_now() -> dict:
-    """The live step count for this server's current job, or inactive."""
-    live = bool(PROGRESS["prompt_id"]) and PROGRESS["prompt_id"] == CURRENT_JOB["prompt_id"]
-    fresh = (time.time() - PROGRESS["updated"]) < 30
-    if not live or not fresh:
+def _progress_now(prompt_id: Optional[str] = None) -> dict:
+    """The live step count for `prompt_id` (or the latest job when omitted), or inactive."""
+    pid = prompt_id or PROGRESS["prompt_id"] or CURRENT_JOB["prompt_id"]
+    with _PROGRESS_LOCK:
+        rec = _PROGRESS_BY_JOB.get(pid) if pid else None
+    if not rec or (time.time() - rec["updated"]) >= 30:
         return {"active": False, "value": 0, "max": 0}
-    return {"active": True, "value": PROGRESS["value"], "max": PROGRESS["max"]}
+    return {"active": True, "value": rec["value"], "max": rec["max"]}
 
 
 async def _progress_listener():
@@ -629,16 +683,22 @@ async def _progress_listener():
                         if event.get("type") != "progress":
                             continue
                         data = event.get("data") or {}
-                        job = CURRENT_JOB["prompt_id"]
-                        if not job or data.get("prompt_id") != job:
+                        job = data.get("prompt_id") or CURRENT_JOB["prompt_id"]
+                        if not job:
                             continue
                         value = int(data.get("value") or 0)
                         maximum = int(data.get("max") or 0)
                         if maximum < PROGRESS_MIN_MAX:
                             continue
-                        if maximum >= PROGRESS["max"] or PROGRESS["prompt_id"] != job:
-                            PROGRESS.update(prompt_id=job, value=value, max=maximum,
-                                            updated=time.time())
+                        with _PROGRESS_LOCK:
+                            prev = _PROGRESS_BY_JOB.get(job)
+                            if prev is None or maximum >= prev["max"] or value >= prev["value"]:
+                                _PROGRESS_BY_JOB[job] = {"value": value, "max": maximum,
+                                                         "updated": time.time()}
+                            for old in [k for k, v in _PROGRESS_BY_JOB.items()
+                                        if time.time() - v["updated"] > 600]:
+                                _PROGRESS_BY_JOB.pop(old, None)
+                        PROGRESS.update(prompt_id=job, value=value, max=maximum, updated=time.time())
         except Exception as e:  # noqa: BLE001 - stack may be restarting; retry quietly
             print(f"[PROGRESS] listener dropped: {type(e).__name__}: {e}")
         await asyncio.sleep(3)
@@ -657,7 +717,7 @@ async def handle_progress():
 
 
 @app.get("/api/status")
-async def handle_status(prompt_id: str = ""):
+def handle_status(prompt_id: str = ""):
     if not prompt_id:
         return JSONResponse(
             {"status": "error", "message": "No prompt_id provided."},
@@ -678,8 +738,8 @@ async def handle_status(prompt_id: str = ""):
                     "state": "pending",
                     "queue": "running" if item in running else "pending",
                 }
-                if item in running and _progress_now()["active"]:
-                    out["progress"] = _progress_now()
+                if item in running and _progress_now(prompt_id)["active"]:
+                    out["progress"] = _progress_now(prompt_id)
                 return out
     except Exception:
         pass
@@ -690,9 +750,21 @@ async def handle_status(prompt_id: str = ""):
         data = json.loads(resp.read())
 
         if prompt_id not in data:
+            # Not in the queue (checked above) and not in history: a restarted/cleared ComfyUI
+            # dropped the job. After a short grace period say so instead of "pending" forever.
+            meta = _generation_meta.get(prompt_id)
+            if meta and (time.time() - meta.get("start", time.time())) > 20:
+                _drop_resized(prompt_id)
+                _generation_meta.pop(prompt_id, None)
+                return JSONResponse(
+                    {"status": "error", "state": "error",
+                     "message": "The job is no longer in ComfyUI's queue or history — it was lost "
+                                "(ComfyUI restarted or the queue was cleared). Run it again."},
+                    status_code=410,
+                )
             out = {"status": "ok", "state": "pending"}
-            if _progress_now()["active"]:
-                out["progress"] = _progress_now()
+            if _progress_now(prompt_id)["active"]:
+                out["progress"] = _progress_now(prompt_id)
             return out
 
         job = data[prompt_id]
@@ -761,8 +833,8 @@ async def handle_status(prompt_id: str = ""):
             )
 
         out = {"status": "ok", "state": "pending"}
-        if _progress_now()["active"]:
-            out["progress"] = _progress_now()
+        if _progress_now(prompt_id)["active"]:
+            out["progress"] = _progress_now(prompt_id)
         return out
 
     except Exception as e:
@@ -770,16 +842,21 @@ async def handle_status(prompt_id: str = ""):
 
 
 @app.get("/api/view")
-async def handle_view(filename: str, type: str = "output", subfolder: str = ""):
+def handle_view(filename: str, type: str = "output", subfolder: str = ""):
     if not filename:
         return JSONResponse(
             {"status": "error", "message": "No filename provided"}, status_code=400
         )
 
+    if type not in ("output", "input", "temp"):
+        return JSONResponse({"status": "error", "message": "type must be output, input or temp"},
+                            status_code=400)
+    if any(sep in filename for sep in ("/", "\\", "..")) or (subfolder and (".." in subfolder.split("/") or subfolder.startswith("/"))):
+        return JSONResponse({"status": "error", "message": "bad filename/subfolder"}, status_code=400)
     try:
-        img_url = f"{shared.COMFY_HOST}/view?filename={urllib.parse.quote(filename)}&type={type}"
+        img_url = f"{shared.COMFY_HOST}/view?filename={urllib.parse.quote(filename, safe='')}&type={urllib.parse.quote(type, safe='')}"
         if subfolder:
-            img_url += f"&subfolder={urllib.parse.quote(subfolder)}"
+            img_url += f"&subfolder={urllib.parse.quote(subfolder, safe='')}"
         req = urllib.request.Request(img_url)
         resp = urllib.request.urlopen(req, timeout=30)
         img_data = resp.read()
@@ -829,6 +906,11 @@ def handle_open_output(request: Request):
             env["FLASK_APP_PORT"] = str(port)
             env["FLASK_APP_HOST"] = "0.0.0.0"
             env["UNIFIED_LAUNCHER"] = "1"  # never open a browser on the server
+            if not os.path.isfile(os.path.join(image_browser_dir, "run.sh")):
+                return JSONResponse(
+                    {"status": "error", "message": f"run.sh not found in {image_browser_dir}"},
+                    status_code=404,
+                )
             subprocess.Popen(
                 ["/bin/bash", f"{image_browser_dir}/run.sh"],
                 cwd=image_browser_dir,
@@ -861,9 +943,18 @@ async def handle_generate(req: GenerateRequest):
             status_code=400,
         )
 
-    generation_mode = req.generation_mode
+    generation_mode = "I2I" if str(req.generation_mode or "").strip().upper() == "I2I" else "T2I"
     print(f"[GENERATE] mode={generation_mode} prompt={positive_prompt[:60]}...")
     input_image_filename = req.input_image_filename
+    if input_image_filename:
+        safe = _safe_input_name(input_image_filename)
+        if not safe:
+            return JSONResponse(
+                {"status": "error", "message": "input_image_filename must be a plain filename "
+                                               "inside ComfyUI's input folder."},
+                status_code=400,
+            )
+        input_image_filename = safe
 
     if generation_mode == "I2I" and not input_image_filename:
         return JSONResponse(
@@ -919,7 +1010,20 @@ async def handle_generate(req: GenerateRequest):
     # text encoder sees as "Picture 2", "Picture 3" … and the VAE splices in as reference latents.
     # The graph side of this has been in shared.build_workflow since the node landed; nothing
     # ever supplied the filenames, so a job could only ever carry image_1.
-    reference_filenames = [f for f in (req.reference_images or []) if f][:15]
+    reference_filenames = [f for f in (req.reference_images or []) if f]
+    if len(reference_filenames) > 15:
+        return JSONResponse(
+            {"status": "error", "message": "At most 15 reference images (image_2 … image_16)."},
+            status_code=400,
+        )
+    bad_refs = [f for f in reference_filenames if not _safe_input_name(f)]
+    if bad_refs:
+        return JSONResponse(
+            {"status": "error",
+             "message": "Reference image name(s) must be plain filenames in ComfyUI's input "
+                        "folder: " + ", ".join(map(str, bad_refs[:5]))},
+            status_code=400,
+        )
     if reference_filenames and clip_type != "qwen_image":
         return JSONResponse(
             {"status": "error",
@@ -939,7 +1043,7 @@ async def handle_generate(req: GenerateRequest):
             status_code=400,
         )
     _missing_refs = [f for f in reference_filenames
-                     if not os.path.exists(os.path.join(shared.COMFY_INPUT_DIR, f))]
+                     if not os.path.isfile(os.path.join(shared.COMFY_INPUT_DIR, f))]
     if _missing_refs:
         return JSONResponse(
             {"status": "error",
@@ -962,8 +1066,15 @@ async def handle_generate(req: GenerateRequest):
             if Image is None:
                 raise RuntimeError("PIL is not available")
             img_path = os.path.join(shared.COMFY_INPUT_DIR, input_image_filename)
+            if not os.path.isfile(img_path):
+                return JSONResponse(
+                    {"status": "error",
+                     "message": f"Input image not found in ComfyUI's input folder: {input_image_filename}"},
+                    status_code=400,
+                )
             print(f"[RESIZE] Opening {img_path}")
             img = Image.open(img_path)
+            img.load()
             orig_size = img.size
             print(f"[RESIZE] Original size: {orig_size}, target: {width}x{height}")
             if orig_size != (width, height):
@@ -1005,6 +1116,15 @@ async def handle_generate(req: GenerateRequest):
 
             print(f"[RESIZE ERROR] {e}")
             traceback.print_exc()
+            for _p in _resized_temp_files:
+                try:
+                    os.remove(_p)
+                except OSError:
+                    pass
+            return JSONResponse(
+                {"status": "error", "message": f"Could not prepare the input image: {e}"},
+                status_code=400,
+            )
 
     try:
         api_wf = shared.build_workflow(
@@ -1063,10 +1183,17 @@ async def handle_generate(req: GenerateRequest):
             slg=slg,
         )
 
-        with open(os.path.join(PROJECT_ROOT, "workflow-api.json"), "w") as f:
-            json.dump({"prompt": api_wf}, f, indent=2)
-        with open(os.path.join(PROJECT_ROOT, "workflow.json"), "w") as f:
-            json.dump(graph_wf, f, indent=2)
+        for _name, _data in (("workflow-api.json", {"prompt": api_wf}), ("workflow.json", graph_wf)):
+            _dest = PROJECT_ROOT / _name
+            _tmp = _dest.with_name(f".{_name}.{uuid.uuid4().hex[:8]}.tmp")
+            try:
+                _tmp.write_text(json.dumps(_data, indent=2), encoding="utf-8")
+                os.replace(_tmp, _dest)
+            except OSError:
+                try:
+                    _tmp.unlink()
+                except OSError:
+                    pass
 
         try:
             from applib.llm import comfy_guard
@@ -1147,7 +1274,7 @@ async def handle_generate(req: GenerateRequest):
 
 
 @app.post("/api/calc_dimensions")
-async def handle_calc_dimensions(req: CalcDimensionsRequest):
+def handle_calc_dimensions(req: CalcDimensionsRequest):
     ar = shared.parse_aspect_ratio(req.ar)
     width, height = shared.calc_dimensions(req.mp, ar)
     return {
@@ -1158,23 +1285,70 @@ async def handle_calc_dimensions(req: CalcDimensionsRequest):
     }
 
 
-@app.post("/api/upload_image")
-async def handle_upload_image(file: UploadFile = File(...)):
+MAX_UPLOAD_BYTES = 64 * 1024 * 1024
+
+
+def _read_upload(file: UploadFile) -> bytes:
+    """Bounded read of an UploadFile (upload sizes were unbounded)."""
+    blob = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(blob) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"Upload is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
+    return blob
+
+
+def _open_upload(blob: bytes):
+    import io
+    Image = shared._pil()
+    if Image is None:
+        raise RuntimeError("PIL is not available")
+    img = Image.open(io.BytesIO(blob))
+    img.load()
     try:
-        Image = shared._pil()
-        if Image is None:
-            raise RuntimeError("PIL is not available")
-        img = Image.open(file.file)
+        from PIL import ImageOps
+        img = ImageOps.exif_transpose(img)
+    except Exception:
+        pass
+    if img.mode not in ("RGB", "RGBA"):
+        img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
+    return img
+
+
+@app.post("/api/upload_image")
+def handle_upload_image(file: UploadFile = File(...)):
+    try:
+        blob = _read_upload(file)
+        img = _open_upload(blob)
         filename = shared.save_input_image(img)
+        _sweep_uploads()
         return {"status": "ok", "filename": filename}
+    except HTTPException as e:
+        return JSONResponse({"status": "error", "message": e.detail}, status_code=e.status_code)
     except Exception as e:
         return JSONResponse(
-            {"status": "error", "message": str(e)}, status_code=500
+            {"status": "error", "message": f"Cannot read that image: {e}"}, status_code=400
         )
 
 
+def _sweep_uploads(max_age: float = 24 * 3600) -> None:
+    """Drop orphaned i2i_input_* uploads (same age rule as the ref_img sweep)."""
+    cutoff = time.time() - max_age
+    try:
+        names = os.listdir(shared.COMFY_INPUT_DIR)
+    except OSError:
+        return
+    for name in names:
+        if not name.startswith("i2i_input_"):
+            continue
+        path = os.path.join(shared.COMFY_INPUT_DIR, name)
+        try:
+            if os.path.isfile(path) and os.path.getmtime(path) < cutoff:
+                os.remove(path)
+        except OSError:
+            pass
+
+
 @app.post("/api/upload_reference")
-async def handle_upload_reference(file: UploadFile = File(...), slot: int = 2):
+def handle_upload_reference(file: UploadFile = File(...), slot: int = 2):
     """Save one extra reference (image_2 … image_N) into ComfyUI's input folder.
 
     A reference is *not* the canvas: the encoder resizes each one to its own size (resolution 0),
@@ -1182,12 +1356,8 @@ async def handle_upload_reference(file: UploadFile = File(...), slot: int = 2):
     reference at ~1 MP here, where the pixels are still cheap to touch.
     """
     try:
-        Image = shared._pil()
-        if Image is None:
-            raise RuntimeError("PIL is not available")
-        img = Image.open(file.file)
-        if img.mode not in ("RGB", "RGBA"):
-            img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
+        blob = _read_upload(file)
+        img = _open_upload(blob)
         w, h = img.size
         if w * h > 1_000_000:
             import math as _math
@@ -1214,14 +1384,16 @@ async def handle_upload_reference(file: UploadFile = File(...), slot: int = 2):
                 pass
         return {"status": "ok", "filename": filename, "slot": int(slot), "width": img.size[0],
                 "height": img.size[1]}
+    except HTTPException as e:
+        return JSONResponse({"status": "error", "message": e.detail}, status_code=e.status_code)
     except Exception as e:
         return JSONResponse(
-            {"status": "error", "message": str(e)}, status_code=500
+            {"status": "error", "message": f"Cannot read that image: {e}"}, status_code=400
         )
 
 
 @app.post("/api/ui_state")
-async def handle_post_ui_state(req: UiStateRequest):
+def handle_post_ui_state(req: UiStateRequest):
     """Persist the last-selected model so a reload returns to it."""
     return {"status": "ok", "ui_state": _save_ui_state({
         "last_unet": req.last_unet,
@@ -1230,7 +1402,7 @@ async def handle_post_ui_state(req: UiStateRequest):
 
 
 @app.post("/api/save_settings")
-async def handle_save_settings(req: SaveSettingsRequest):
+def handle_save_settings(req: SaveSettingsRequest):
     if req.unet_name:
         mode = req.generation_mode if req.generation_mode in ("t2i", "i2i") else "t2i"
         save_model_user_settings(
@@ -1245,8 +1417,9 @@ async def handle_save_settings(req: SaveSettingsRequest):
 
 
 @app.post("/api/defaults")
-async def handle_defaults(req: DefaultsRequest):
+def handle_defaults(req: DefaultsRequest):
     action = req.action
+    req.mode = _norm_mode(req.mode)
     if action == "load":
         if req.unet_name:
             defaults = get_model_defaults(req.unet_name, req.mode)
@@ -1273,11 +1446,14 @@ async def handle_defaults(req: DefaultsRequest):
                 "message": f"Saved {req.mode} defaults for {req.unet_name}",
             }
         else:
-            save_chain_defaults(
-                req.direction,
-                req.chain.get("stage1", {}),
-                req.chain.get("stage2", {}),
-            )
+            try:
+                save_chain_defaults(
+                    req.direction,
+                    req.chain.get("stage1", {}),
+                    req.chain.get("stage2", {}),
+                )
+            except ValueError as e:
+                return JSONResponse({"status": "error", "message": str(e)}, status_code=400)
             return {
                 "status": "ok",
                 "message": f"Saved {req.direction} chain defaults",
@@ -1303,7 +1479,10 @@ async def handle_defaults(req: DefaultsRequest):
                 if not settings["model_settings"]["chain"]:
                     del settings["model_settings"]["chain"]
             _save_user_settings(settings)
-            return {"status": "ok", "chain": get_chain_defaults(direction)}
+            chain = get_chain_defaults(direction)
+            return {"status": "ok", "chain": chain,
+                    "loras_stage1": shared.get_loras_for_model(chain["stage1"]["unet_name"]),
+                    "loras_stage2": shared.get_loras_for_model(chain["stage2"]["unet_name"])}
     else:
         return JSONResponse(
             {"status": "error", "message": f"Unknown action: {action}"},
@@ -1312,7 +1491,7 @@ async def handle_defaults(req: DefaultsRequest):
 
 
 @app.get("/api/system_settings")
-async def handle_get_system_settings():
+def handle_get_system_settings():
     return {
         "status": "ok",
         "system_settings": {
@@ -1326,7 +1505,7 @@ async def handle_get_system_settings():
 
 
 @app.post("/api/system_settings")
-async def handle_post_system_settings(req: SystemSettingsRequest):
+def handle_post_system_settings(req: SystemSettingsRequest):
     new_paths = {}
     if req.comfy_root:
         p = os.path.expanduser(req.comfy_root)
@@ -1344,16 +1523,34 @@ async def handle_post_system_settings(req: SystemSettingsRequest):
                 status_code=400,
             )
         new_paths["comfy_python"] = p
-    if req.output_dir:
-        new_paths["output_dir"] = os.path.expanduser(req.output_dir)
-    if req.loras_root:
-        new_paths["loras_root"] = os.path.expanduser(req.loras_root)
+    for key, val in (("output_dir", req.output_dir), ("loras_root", req.loras_root)):
+        if val:
+            p = os.path.expanduser(val)
+            if not os.path.isdir(p):
+                return JSONResponse(
+                    {"status": "error", "message": f"{key} directory does not exist: {p}"},
+                    status_code=400,
+                )
+            new_paths[key] = p
     if req.comfy_host:
-        new_paths["comfy_host"] = req.comfy_host
+        host = str(req.comfy_host).strip().rstrip("/")
+        parsed = urllib.parse.urlparse(host)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return JSONResponse({"status": "error",
+                                 "message": "comfy_host must be an http:// or https:// URL"},
+                                status_code=400)
+        new_paths["comfy_host"] = host
 
+    prev = {k: getattr(shared, k, None) for k in ("COMFY_ROOT", "COMFY_PYTHON", "OUTPUT_DIR",
+                                                   "LORAS_ROOT", "COMFY_HOST")}
     try:
         shared.reload_paths(new_paths)
     except Exception as e:
+        # put the previous in-memory paths back so runtime and disk agree again
+        try:
+            shared.reload_paths(prev)
+        except Exception:
+            pass
         return JSONResponse(
             {"status": "error", "message": f"Failed to apply paths: {e}"},
             status_code=500,
@@ -1408,12 +1605,12 @@ def _registry_payload(warnings=None):
 
 
 @app.get("/api/registry")
-async def handle_get_registry():
+def handle_get_registry():
     return _registry_payload()
 
 
 @app.post("/api/registry")
-async def handle_post_registry(req: RegistryRequest):
+def handle_post_registry(req: RegistryRequest):
     warnings = []
     if req.paths.get("comfy_root"):
         root = os.path.expanduser(req.paths["comfy_root"])
@@ -1464,7 +1661,7 @@ async def handle_post_registry(req: RegistryRequest):
 
 
 @app.post("/api/detect_comfy")
-async def handle_detect_comfy():
+def handle_detect_comfy():
     """Look where a ComfyUI install usually is, so a new user does not have to type a path."""
     home = os.path.expanduser("~")
     candidates = [
@@ -1509,7 +1706,7 @@ async def handle_detect_comfy():
 
 
 @app.post("/api/process_image")
-async def handle_process_image(req: ProcessImageRequest):
+def handle_process_image(req: ProcessImageRequest):
     if not req.filename:
         return JSONResponse(
             {"status": "error", "message": "No filename provided"},
@@ -1517,17 +1714,27 @@ async def handle_process_image(req: ProcessImageRequest):
         )
 
     # Find the file — try the date subfolder first (ComfyUI saves as YYYYMMDD/...)
+    fname = os.path.basename(str(req.filename or "").strip())
+    if not fname or fname != str(req.filename).strip() or fname in (".", ".."):
+        return JSONResponse(
+            {"status": "error", "message": "filename must be a plain file name"},
+            status_code=400,
+        )
+    req.filename = fname
+    out_root = os.path.realpath(shared.OUTPUT_DIR)
     src_path = None
-    date_prefix = req.filename[:8] if len(req.filename) >= 8 and req.filename[:8].isdigit() else None
+    date_prefix = fname[:8] if len(fname) >= 8 and fname[:8].isdigit() else None
     if date_prefix:
-        candidate = os.path.join(shared.OUTPUT_DIR, date_prefix, req.filename)
-        if os.path.isfile(candidate):
+        candidate = os.path.realpath(os.path.join(out_root, date_prefix, fname))
+        if candidate.startswith(out_root + os.sep) and os.path.isfile(candidate):
             src_path = candidate
     if not src_path:
         # Fall back to full walk (for files without date prefix or in root)
-        for root, dirs, files in os.walk(shared.OUTPUT_DIR):
-            if req.filename in files:
-                src_path = os.path.join(root, req.filename)
+        for root, dirs, files in os.walk(out_root):
+            if fname in files:
+                cand = os.path.realpath(os.path.join(root, fname))
+                if cand.startswith(out_root + os.sep):
+                    src_path = cand
                 break
     if not src_path or not os.path.isfile(src_path):
         return JSONResponse(
@@ -1613,7 +1820,11 @@ async def handle_process_image(req: ProcessImageRequest):
                 out_filename = f"{clean_base}_v{counter}{ext}"
                 out_path = os.path.join(src_dir, out_filename)
 
-        result.save(out_path, "PNG")
+        out_real = os.path.realpath(out_path)
+        if not out_real.startswith(out_root + os.sep):
+            return JSONResponse({"status": "error", "message": "output would escape the output folder"},
+                                status_code=400)
+        result.save(out_real, "PNG")
 
         return {
             "status": "ok",
@@ -1700,7 +1911,7 @@ def _read_gpu_stats():
 
 
 @app.get("/api/stats")
-async def handle_stats():
+def handle_stats():
     cpu_pct = _read_cpu_percent()
     ram_pct, ram_total, ram_used = _read_ram_percent()
     gpu_util, gpu_mem_pct, gpu_mem_used, gpu_mem_total = _read_gpu_stats()
@@ -1739,9 +1950,21 @@ def _clean_template_name(name) -> str:
 
 def _read_templates() -> list:
     try:
-        data = json.loads(TEMPLATES_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        raw = TEMPLATES_FILE.read_text(encoding="utf-8")
+    except FileNotFoundError:
         return []
+    except OSError as e:
+        raise HTTPException(500, f"Cannot read the template file: {e}")
+    try:
+        data = json.loads(raw)
+    except ValueError as e:
+        # Never treat an unreadable file as empty: the next save would overwrite the library.
+        try:
+            shutil.copy2(TEMPLATES_FILE, TEMPLATES_FILE.with_suffix(".json.corrupt"))
+        except OSError:
+            pass
+        raise HTTPException(500, f"prompt-templates.json is not valid JSON ({e}); a copy was kept "
+                                 f"as prompt-templates.json.corrupt — fix or remove the file.")
     items = data.get("templates") if isinstance(data, dict) else data
     out = []
     for it in items or []:
@@ -1764,12 +1987,27 @@ def _read_templates() -> list:
 
 def _write_templates(items: list) -> None:
     tmp = TEMPLATES_FILE.with_name(f".{TEMPLATES_FILE.name}.{uuid.uuid4().hex}.tmp")
-    tmp.write_text(json.dumps({"templates": items}, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, TEMPLATES_FILE)
+    try:
+        if TEMPLATES_FILE.exists():
+            try:
+                shutil.copy2(TEMPLATES_FILE, TEMPLATES_FILE.with_suffix(".json.bak"))
+            except OSError:
+                pass
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps({"templates": items}, indent=2, ensure_ascii=False))
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, TEMPLATES_FILE)
+    except Exception:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
 
 
 @app.get("/api/templates")
-async def api_templates():
+def api_templates():
     """The saved prompts, alphabetical. A read never writes the file."""
     with _templates_lock:
         items = _read_templates()
@@ -1782,7 +2020,7 @@ class TemplateSaveRequest(BaseModel):
 
 
 @app.post("/api/templates")
-async def api_template_save(body: TemplateSaveRequest):
+def api_template_save(body: TemplateSaveRequest):
     """Save the prompt box as a template. An existing name (case-insensitive) is updated."""
     name = _clean_template_name(body.name)
     prompt = (body.prompt or "").strip()
@@ -1813,7 +2051,7 @@ class TemplateRenameRequest(BaseModel):
 
 
 @app.post("/api/templates/rename")
-async def api_template_rename(body: TemplateRenameRequest):
+def api_template_rename(body: TemplateRenameRequest):
     old, new = _clean_template_name(body.name), _clean_template_name(body.to)
     with _templates_lock:
         items = _read_templates()
@@ -1836,7 +2074,7 @@ class TemplateDeleteRequest(BaseModel):
 
 
 @app.post("/api/templates/delete")
-async def api_template_delete(body: TemplateDeleteRequest):
+def api_template_delete(body: TemplateDeleteRequest):
     name = _clean_template_name(body.name)
     with _templates_lock:
         items = _read_templates()
@@ -1867,8 +2105,24 @@ async def serve_index_html():
 # ── Static files ─────────────────────────────────────────────────
 
 class NoCacheStaticFiles(StaticFiles):
-    """StaticFiles that sends no-cache headers for JS/CSS to prevent stale browser cache."""
+    """StaticFiles that sends no-cache headers for JS/CSS, and serves the UI files ONLY.
+
+    The mount sits at "/" over the project directory, so without an allowlist every file beside
+    server.py (config.json, user_settings.json, prompt-templates.json, *.py, .git/, venv/) was
+    readable over HTTP.
+    """
+    _UI_FILES = {"index.html", "styles.css", "favicon.ico"}
+    _UI_DIRS = ("js/", "css/", "img/", "images/", "assets/")
+    _UI_EXT = (".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".woff", ".woff2")
+
     async def get_response(self, path: str, scope):
+        clean = path.lstrip("/")
+        allowed = (clean in self._UI_FILES
+                   or clean.startswith(self._UI_DIRS)
+                   or (clean.endswith(self._UI_EXT) and "/" not in clean)
+                   or (clean.endswith(self._UI_EXT) and clean.startswith(self._UI_DIRS)))
+        if not allowed or ".." in clean.split("/") or clean.startswith("."):
+            return Response(status_code=404)
         resp = await super().get_response(path, scope)
         if path.endswith((".js", ".css")):
             resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
@@ -1878,7 +2132,64 @@ app.mount("/", NoCacheStaticFiles(directory=PROJECT_ROOT, html=True), name="stat
 
 
 # ── Port finder ──────────────────────────────────────────────────
-def find_free_port(start=7864):
+# ── Shared-secret access control ─────────────────────────────────────────────────────────────
+# Both PhotoCraft apps listen on 0.0.0.0 for tailnet/LAN use. Loopback callers (this PC, the
+# panel's own server-side bridge, local scripts) stay unrestricted; every other client must
+# present the shared token (query ?token=, header X-App-Token, or the cookie set by a ?token= visit).
+_AUTH_TOKEN_FILE = os.path.expanduser("~/.config/photocraft-ai/app-token")
+_LOOPBACK_HOSTS = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
+
+
+def _load_auth_token() -> str:
+    import secrets
+    try:
+        tok = open(_AUTH_TOKEN_FILE).read().strip()
+        if tok:
+            return tok
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(_AUTH_TOKEN_FILE), exist_ok=True)
+    tok = secrets.token_urlsafe(32)
+    fd = os.open(_AUTH_TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(tok)
+    return tok
+
+
+AUTH_TOKEN = _load_auth_token()
+
+
+def _token_matches(supplied: str) -> bool:
+    import hmac
+    return bool(supplied) and hmac.compare_digest(supplied, AUTH_TOKEN)
+
+
+@app.middleware("http")
+async def _require_token(request, call_next):
+    from fastapi.responses import HTMLResponse
+    client = request.client.host if request.client else ""
+    qp_token = request.query_params.get("token") or ""
+    supplied = request.headers.get("x-app-token") or qp_token or request.cookies.get("app_token") or ""
+    if client in _LOOPBACK_HOSTS or _token_matches(supplied):
+        resp = await call_next(request)
+        if qp_token and _token_matches(qp_token):
+            resp.set_cookie("app_token", AUTH_TOKEN, max_age=30 * 86400, httponly=True, samesite="lax")
+        return resp
+    if request.method in ("GET", "HEAD") and request.headers.get("accept", "").startswith("text/html"):
+        return HTMLResponse(
+            "<!doctype html><meta charset=utf-8><title>PhotoCraft — token needed</title>"
+            "<body style='font:16px system-ui;background:#111;color:#ddd;padding:40px'>"
+            "<h2>This app needs its access token</h2>"
+            "<p>Open it once with <code>?token=&lt;token&gt;</code> appended to the address "
+            "(the token is in <code>~/.config/photocraft-ai/app-token</code> on the host). "
+            "The browser remembers it for 30 days.</p></body>", status_code=401)
+    return JSONResponse({"status": "error",
+                         "message": "Authentication required: send the shared token via ?token=, "
+                                    "the X-App-Token header or the app_token cookie."},
+                        status_code=401)
+
+
+def find_free_port(start=7957):
     import socket
 
     port = start

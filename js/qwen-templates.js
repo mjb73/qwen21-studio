@@ -396,7 +396,12 @@ export function initQwenTemplates({ btn, menu, onPick, onClose, onPromptText, on
       btn.focus();
     }
   });
-  window.addEventListener("scroll", () => close(), true);
+  window.addEventListener("scroll", (ev) => {
+    // Scrolling the template list itself must not close the menu.
+    if (ev.target && menu.contains && ev.target.nodeType === 1 && menu.contains(ev.target)) return;
+    if (ev.target && ev.target.closest && ev.target.closest(".tpl-menu")) return;
+    close();
+  }, true);
   window.addEventListener("resize", () => close());
 
   return {
