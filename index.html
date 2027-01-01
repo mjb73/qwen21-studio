@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ComfyUI Generator</title>
-  <link rel="stylesheet" href="/styles.css?v=x94">
+  <link rel="stylesheet" href="/styles.css?v=x95">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
 </head>
@@ -121,6 +121,15 @@
           <select id="unetName"></select>
         </div>
 
+        <!-- Only inside the PhotoCraft AI panel: the layers of the document open in PhotoCraft,
+             offered as chips. Shown in T2I and I2I alike — a layer clicked or dropped here switches
+             the mode to I2I. Drag one onto the image 1 thumbnail to make it image 1, or into the
+             preview row to add it as image 2, image 3 … (a click does the same as the drop). -->
+        <div class="pc-layers" id="pcLayersWrap" style="display:none;">
+          <span class="pc-layers-title">PhotoCraft layers — click or drag one into the image area</span>
+          <div class="pc-layers-list" id="pcLayersList"></div>
+        </div>
+
         <div id="promptSingleControls">
         <div class="field" id="inputImageWrap">
           <!-- The picture being edited is image 1: the prompt says "image 1", and the layer
@@ -128,13 +137,6 @@
                encoder takes more than one; every other model gets this one image alone. -->
           <label id="inputImageLabel">Image 1</label>
           <input type="file" id="inputImage" accept="image/*">
-          <!-- Only inside the PhotoCraft AI panel: the layers of the document open in PhotoCraft,
-               offered as chips. Drag one onto the image 1 thumbnail to make it image 1, or into the
-               preview row to add it as image 2, image 3 … (a click does the same). -->
-          <div class="pc-layers" id="pcLayersWrap" style="display:none;">
-            <span class="pc-layers-title">PhotoCraft layers — drag one into the image area</span>
-            <div class="pc-layers-list" id="pcLayersList"></div>
-          </div>
           <!-- Previews of the pictures that will be sent, side by side: image 1 (the edit target)
                then image 2, image 3 … (references from PhotoCraft layers or dropped files), so the
                picture each prompt token names is visible at a glance. -->
@@ -570,6 +572,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/js/main.js?v=x94"></script>
+  <script type="module" src="/js/main.js?v=x95"></script>
 </body>
 </html>
