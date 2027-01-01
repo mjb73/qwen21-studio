@@ -1,18 +1,18 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x92";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x92";
-import * as api from "./api.js?v=x92";
-import * as ui from "./ui.js?v=x92";
-import * as generate from "./generate.js?v=x92";
-import { MAX_SEED } from "./constants.js?v=x92";
-import { initQwenTemplates } from "./qwen-templates.js?v=x92";
-import { setOutputMode } from "./animation.js?v=x92";
-import * as cropper from "./cropper.js?v=x92";
-import * as defaults from "./defaults.js?v=x92";
-import * as models from "./models.js?v=x92";
-import * as postprocess from "./postprocess.js?v=x92";
-import { initBridge, sendRender } from "./bridge.js?v=x92";
+import * as state from "./state-v2.js?v=x93";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x93";
+import * as api from "./api.js?v=x93";
+import * as ui from "./ui.js?v=x93";
+import * as generate from "./generate.js?v=x93";
+import { MAX_SEED } from "./constants.js?v=x93";
+import { initQwenTemplates } from "./qwen-templates.js?v=x93";
+import { setOutputMode } from "./animation.js?v=x93";
+import * as cropper from "./cropper.js?v=x93";
+import * as defaults from "./defaults.js?v=x93";
+import * as models from "./models.js?v=x93";
+import * as postprocess from "./postprocess.js?v=x93";
+import { initBridge, sendRender } from "./bridge.js?v=x93";
 import { initAdjustments } from "./adjustments.js?v=x66";
 
 /**
@@ -612,6 +612,19 @@ function dragAccepted(e) {
   if (dragCarriesPcLayer(dt) || dragCarriesImageFile(dt)) return true;
   return EMBEDDED && overImageArea(e);
 }
+// Diagnostic: every drag event that reaches this page, so a drag that never arrives can be told
+// apart from a drop that arrives with data we do not recognise (read via window.__dragLog).
+window.__dragLog = window.__dragLog || [];
+["dragenter", "dragover", "drop"].forEach((t) => {
+  document.addEventListener(t, (e) => {
+    const dt = e.dataTransfer;
+    try {
+      window.__dragLog.push({ t, types: Array.from((dt && dt.types) || []),
+        target: (e.target && (e.target.id || e.target.tagName)) || "", ts: Date.now() });
+      if (window.__dragLog.length > 300) window.__dragLog.shift();
+    } catch (err) { /* logging must never break the drop */ }
+  }, true);
+});
 document.addEventListener("dragenter", (e) => {
   if (!dragAccepted(e)) return;
   e.preventDefault();
@@ -801,6 +814,43 @@ async function loadPcLayer(layer, opts) {
     ui.showToast(`Layer “${layer.name || layer.id}” is image ${slot}`, "success");
   }
 }
+
+// A layer dropped on the panel chrome (outside the engine frame) arrives here as a picture.
+window.addEventListener("message", (ev) => {
+  const d = ev.data;
+  if (ev.source !== window.parent) return;
+  if (!d || d.type !== "photocraft-ai-layer-push" || !d.buffer) return;
+  let file;
+  try { file = new File([d.buffer], d.name || "photocraft-layer.png", { type: d.mime || "image/png" }); }
+  catch (e) { return; }
+  if (!generate.takesImageInput(state.unetName.value, state.clipType && state.clipType.value)) {
+    ui.showToast("This model writes from text only — no image was added", "error");
+    return;
+  }
+  if (state.generationMode.value !== "I2I") {
+    state.generationMode.value = "I2I";
+    ui.updateInputImageVisibility();
+    ui.updatePromptFieldVisibility();
+    ui.updateDimensionVisibility();
+    ui.applyPromptDefaultsForMode("I2I");
+    updateGenSetupSummary();
+  }
+  if (EMBEDDED && typeof showEmbedPane === "function") showEmbedPane("setup");
+  const hasImage1 = !!mutableState.inputImageFilename;
+  const canRefs = generate.supportsReferences(state.unetName.value, state.clipType && state.clipType.value);
+  if (!hasImage1 || !canRefs) {
+    takeImageFile(file);
+    state.status.value = `Using dropped PhotoCraft layer as image 1.`;
+    ui.showToast(`Dropped layer is image 1`, "success");
+    return;
+  }
+  generate.uploadExtraReference(file).then(slot => {
+    if (slot) {
+      state.status.value = `Using dropped PhotoCraft layer as image ${slot}.`;
+      ui.showToast(`Dropped layer is image ${slot}`, "success");
+    }
+  });
+});
 
 // The panel pushes the layer list every time it changes; an id-less message is the push.
 window.addEventListener("message", (ev) => {
