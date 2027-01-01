@@ -1,18 +1,18 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x89";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x89";
-import * as api from "./api.js?v=x89";
-import * as ui from "./ui.js?v=x89";
-import * as generate from "./generate.js?v=x89";
-import { MAX_SEED } from "./constants.js?v=x89";
-import { initQwenTemplates } from "./qwen-templates.js?v=x89";
-import { setOutputMode } from "./animation.js?v=x89";
-import * as cropper from "./cropper.js?v=x89";
-import * as defaults from "./defaults.js?v=x89";
-import * as models from "./models.js?v=x89";
-import * as postprocess from "./postprocess.js?v=x89";
-import { initBridge, sendRender } from "./bridge.js?v=x89";
+import * as state from "./state-v2.js?v=x91";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x91";
+import * as api from "./api.js?v=x91";
+import * as ui from "./ui.js?v=x91";
+import * as generate from "./generate.js?v=x91";
+import { MAX_SEED } from "./constants.js?v=x91";
+import { initQwenTemplates } from "./qwen-templates.js?v=x91";
+import { setOutputMode } from "./animation.js?v=x91";
+import * as cropper from "./cropper.js?v=x91";
+import * as defaults from "./defaults.js?v=x91";
+import * as models from "./models.js?v=x91";
+import * as postprocess from "./postprocess.js?v=x91";
+import { initBridge, sendRender } from "./bridge.js?v=x91";
 import { initAdjustments } from "./adjustments.js?v=x66";
 
 /**
@@ -534,7 +534,6 @@ if (state.image1Clear) {
 function takeImageFile(file) {
   renderSource.from_photocraft = false;
   renderSource.doc = "";
-  if (state.pcSource) state.pcSource.checked = false;
   mutableState.i2iArTouched = false;   // a new picture resets the ratio to its own
   // A picture from disk carries no layer references: image_2+ came from the editor's layers.
   generate.clearReferences();
@@ -593,13 +592,18 @@ function dragCarriesImageFile(dt) {
   const items = Array.from((dt && dt.items) || []);
   return !items.length || items.some(it => it.kind === "file" && (!it.type || /^image\//.test(it.type)));
 }
+// A layer chip dragged out of the PhotoCraft layers list carries this type (visible during dragover).
+function dragCarriesPcLayer(dt) {
+  const types = Array.from((dt && dt.types) || []);
+  return types.includes("application/x-photocraft-layer");
+}
 document.addEventListener("dragenter", (e) => {
-  if (!dragCarriesImageFile(e.dataTransfer)) return;
+  if (!dragCarriesImageFile(e.dataTransfer) && !dragCarriesPcLayer(e.dataTransfer)) return;
   e.preventDefault();
   document.body.classList.add("image-drop");
 });
 document.addEventListener("dragover", (e) => {
-  if (!dragCarriesImageFile(e.dataTransfer)) return;
+  if (!dragCarriesImageFile(e.dataTransfer) && !dragCarriesPcLayer(e.dataTransfer)) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = "copy";
   document.body.classList.add("image-drop");
@@ -645,11 +649,26 @@ function acceptDroppedImage(file, opts) {
 }
 document.addEventListener("drop", (e) => {
   document.body.classList.remove("image-drop");
+  const ontoImage1 = !!(e.target && e.target.closest &&
+    e.target.closest("#image1PreviewRow, #inputImageWrap"));
+  // A PhotoCraft layer dragged here: it becomes image 1 (onto the image 1 row or when image 1 is
+  // empty) or the next reference (dropped elsewhere in the image area with image 1 already set).
+  let layer = null;
+  try {
+    const raw = e.dataTransfer && e.dataTransfer.getData("application/x-photocraft-layer");
+    if (raw) layer = JSON.parse(raw);
+  } catch (err) { layer = null; }
+  if (layer) {
+    e.preventDefault();
+    // A layer dropped on the image 1 thumbnail replaces image 1; dropped anywhere else in the
+    // image area it is added as the next reference (image 2, image 3 …) when image 1 is set.
+    const ontoThumb = !!(e.target && e.target.closest && e.target.closest("#image1PreviewRow"));
+    loadPcLayer(layer, { ontoImage1: ontoThumb });
+    return;
+  }
   const files = droppedImageFiles(e.dataTransfer);
   if (!files.length) return;
   e.preventDefault();
-  const ontoImage1 = !!(e.target && e.target.closest &&
-    e.target.closest("#image1PreviewRow, #inputImageWrap"));
   // Several pictures dropped at once: the first takes the free slot (image 1, or image 2 … when
   // image 1 is already set), each next one the slot after it.
   (async () => { for (const f of files) await acceptDroppedImage(f, { ontoImage1 }); })();
@@ -688,56 +707,100 @@ function resolveModelDefault(unet, field, fallback) {
 // PhotoCraft instead of from disk. EMBEDDED is declared with the modules' constants at the top.
 // Where the next render's input came from: cleared whenever a file is chosen or pasted instead.
 const renderSource = { from_photocraft: false, doc: "", size: null };
-if (state.pcSourceWrap) state.pcSourceWrap.style.display = EMBEDDED ? "flex" : "none";
+if (state.pcLayersWrap) state.pcLayersWrap.style.display = EMBEDDED ? "flex" : "none";
 
-async function usePhotoCraftSource() {
-  state.status.value = "Reading the picture from PhotoCraft…";
-  const file = await generate.pullFromPhotoCraft();
-  renderSource.from_photocraft = true;
-  renderSource.doc = file.photocraftDoc || "";
-  renderSource.size = file.photocraftSize || null;
-  const ok = await generate.handleImageUpload(file);
-  if (!ok) throw new Error("The picture from PhotoCraft could not be uploaded.");
-  // image_2 … image_N travel with the same pull: the panel exports the layers named "image 2",
-  // "image 3" … so a prompt that says "image 2" points at that layer.
-  const refs = await generate.uploadReferenceFiles(file.photocraftRefs || [], file.photocraftIgnored || []);
-  const refNote = refs.length
-    ? ` + ${refs.map(r => `image ${r.slot}`).join(", ")} from the document's layers`
-    : "";
-  if (state.inputImage) state.inputImage.value = "";
-  state.status.value = `Using the picture open in PhotoCraft (${file.name})${refNote} as image 1.`;
-  return file;
+// ── PhotoCraft layers ───────────────────────
+// Inside the PhotoCraft AI panel the open document's layers are listed here as chips. Drag a
+// layer onto the image 1 thumbnail to make it image 1, or drop it anywhere in the image area to
+// add it as image 2, image 3 …; a click does the same as a drop. Each layer is exported by the
+// panel (only it can talk to PhotoCraft) and arrives as a picture for the normal upload path.
+let pcLayers = [];
+
+function renderPcLayers() {
+  const list = state.pcLayersList;
+  if (!list) return;
+  list.innerHTML = "";
+  if (!pcLayers.length) {
+    if (state.pcLayersWrap) state.pcLayersWrap.style.display = EMBEDDED ? "flex" : "none";
+    return;
+  }
+  if (state.pcLayersWrap) state.pcLayersWrap.style.display = "flex";
+  for (const layer of pcLayers) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "pc-layer-chip" + (layer.visible ? "" : " hidden-layer");
+    chip.textContent = layer.name || ("Layer " + layer.id);
+    chip.title = `Drag into the image area to use “${layer.name || layer.id}” as an image`;
+    chip.draggable = true;
+    chip.addEventListener("dragstart", (ev) => {
+      ev.dataTransfer.effectAllowed = "copy";
+      ev.dataTransfer.setData("application/x-photocraft-layer", JSON.stringify(layer));
+      ev.dataTransfer.setData("text/plain", "photocraft-layer:" + (layer.name || layer.id));
+    });
+    chip.addEventListener("click", () => loadPcLayer(layer, { ontoImage1: false }));
+    list.appendChild(chip);
+  }
 }
 
-if (state.pcSource) {
-  state.pcSource.addEventListener("change", async () => {
-    if (state.inputImage) state.inputImage.disabled = state.pcSource.checked;
-    if (!state.pcSource.checked) {
-      // Drop the pulled picture and its references: otherwise Generate silently reuses them.
-      mutableState.inputImageFilename = null;
-      mutableState.sourceImageSize = null;
-      mutableState.detectedImageAR = null;
-      mutableState.sourceOrigin = null;
-      mutableState.i2iArTouched = false;
-      try { generate.clearReferences(); } catch (e) { /* no refs */ }
-      try { generate.clearImage1Preview(); } catch (e) { /* no preview */ }
-      if (state.inputImage) state.inputImage.value = "";
-      state.status.value = "Input image: choose a file.";
-      return;
-    }
-    try {
-      await usePhotoCraftSource();
-      ui.showToast("Picture pulled out of PhotoCraft", "success");
-    } catch (e) {
-      state.pcSource.checked = false;
-      if (state.inputImage) state.inputImage.disabled = false;
-      state.status.value = e.message;
-      ui.showToast(e.message, "error");
-    }
-  });
+async function loadPcLayer(layer, opts) {
+  if (!generate.takesImageInput(state.unetName.value, state.clipType && state.clipType.value)) {
+    ui.showToast("This model writes from text only — no image was added", "error");
+    return;
+  }
+  if (state.generationMode.value !== "I2I") {
+    state.generationMode.value = "I2I";
+    ui.updateInputImageVisibility();
+    ui.updatePromptFieldVisibility();
+    ui.updateDimensionVisibility();
+    ui.applyPromptDefaultsForMode("I2I");
+    updateGenSetupSummary();
+  }
+  if (EMBEDDED && typeof showEmbedPane === "function") showEmbedPane("setup");
+  state.status.value = `Exporting layer “${layer.name || layer.id}” from PhotoCraft…`;
+  let file;
+  try {
+    file = await generate.fetchPhotoCraftLayer(layer);
+  } catch (e) {
+    state.status.value = e.message;
+    ui.showToast(e.message, "error");
+    return;
+  }
+  const intoImage1 = !!(opts && opts.ontoImage1);
+  const hasImage1 = !!mutableState.inputImageFilename;
+  const canRefs = generate.supportsReferences(state.unetName.value, state.clipType && state.clipType.value);
+  if (!hasImage1 || intoImage1 || !canRefs) {
+    takeImageFile(file);
+    state.status.value = `Using PhotoCraft layer “${layer.name || layer.id}” as image 1.`;
+    ui.showToast(`Layer “${layer.name || layer.id}” is image 1`, "success");
+    return;
+  }
+  const slot = await generate.uploadExtraReference(file);
+  if (slot) {
+    state.status.value = `Using PhotoCraft layer “${layer.name || layer.id}” as image ${slot}.`;
+    ui.showToast(`Layer “${layer.name || layer.id}” is image ${slot}`, "success");
+  }
 }
 
-// ── Generate ───────────────────────────────
+// The panel pushes the layer list every time it changes; an id-less message is the push.
+window.addEventListener("message", (ev) => {
+  const d = ev.data;
+  if (ev.source !== window.parent) return;
+  if (!d || d.type !== "photocraft-ai-layers" || d.id) return;
+  pcLayers = Array.isArray(d.layers) ? d.layers : [];
+  renderPcLayers();
+});
+
+async function refreshPcLayers() {
+  if (!EMBEDDED) return;
+  const layers = await generate.fetchPhotoCraftLayers();
+  if (layers.length || pcLayers.length) {
+    pcLayers = layers;
+    renderPcLayers();
+  }
+}
+if (EMBEDDED) setTimeout(refreshPcLayers, 800);
+
+// ── Generate ───────────────────────────────/ ── Generate ───────────────────────────────
 state.btnGenerate.addEventListener("click", async () => {
   generate.setGenerateStatus("");
   const prompt = state.positivePrompt.value.trim();
@@ -759,17 +822,6 @@ state.btnGenerate.addEventListener("click", async () => {
     state.status.value = why;
     generate.setGenerateStatus(why);
     return;
-  }
-  // Re-pull at Generate: the document in PhotoCraft may have changed since the box was ticked,
-  // and "the picture open in PhotoCraft" has to mean the one open now.
-  if (mode === "I2I" && EMBEDDED && state.pcSource && state.pcSource.checked) {
-    try {
-      await usePhotoCraftSource();
-    } catch (e) {
-      state.status.value = e.message;
-      generate.setGenerateStatus(e.message);
-      return;
-    }
   }
   if (mode === "I2I" && !mutableState.inputImageFilename) {
     state.status.value = "I2I mode requires an input image";
@@ -996,16 +1048,6 @@ function updateModelDependentUi() {
       ? "MOSS-Image"
       : String(unetNow || "This model").replace(/\.(safetensors|gguf|ckpt|pt)$/i, "");
     state.status.value = `${label} writes from text only — switched to T2I.`;
-  }
-  if (state.pcSourceLabel) {
-    state.pcSourceLabel.textContent = refs
-      ? "Use the layers named image 1, image 2 … in PhotoCraft"
-      : "Use the layer named image 1 in PhotoCraft";
-    // One picture only: say what the names mean for this model, so a document with image 2/3
-    // layers does not look like it will send them.
-    state.pcSourceLabel.title = refs
-      ? "image 1 is the picture, image 2 and image 3 are layers of the same document sent as references"
-      : "This model takes one picture: image 1 is the whole picture, layers named image 2 and image 3 are not sent";
   }
 }
 updateModelDependentUi();

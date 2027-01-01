@@ -1,11 +1,11 @@
 /* ui.js — helper functions (toast, autoResizeTextarea, bindRange, cursor glow, tab switching, etc.) */
 
-import * as state from "./state-v2.js?v=x89";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x89";
-import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x89";
-import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims, i2iAspectMatchesSource } from "./dimensions.js?v=x89";
-import { updateDimensionVisibility } from "./dimensions.js?v=x89";
-import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x89";
+import * as state from "./state-v2.js?v=x91";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x91";
+import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x91";
+import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims, i2iAspectMatchesSource } from "./dimensions.js?v=x91";
+import { updateDimensionVisibility } from "./dimensions.js?v=x91";
+import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x91";
 
 export { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, updateDimensionVisibility, snapI2IDims, i2iAspectMatchesSource };
 

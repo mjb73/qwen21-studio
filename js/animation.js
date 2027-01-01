@@ -1,7 +1,7 @@
 /* animation.js — generating animation overlay (canvas particles, scanlines, grid) */
 
-import * as state from "./state-v2.js?v=x89";
-import { getThemeColor, rgbaFromVar } from "./color.js?v=x89";
+import * as state from "./state-v2.js?v=x91";
+import { getThemeColor, rgbaFromVar } from "./color.js?v=x91";
 
 let animFrameId = null;
 let animCtx = null;

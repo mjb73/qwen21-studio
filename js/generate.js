@@ -1,16 +1,16 @@
 /* generate.js — job queue logic, polling, generation workflow, image upload handling */
 
-import * as state from "./state-v2.js?v=x89";
-import { mutableState } from "./state-v2.js?v=x89";
-import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x89";
-import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x89";
+import * as state from "./state-v2.js?v=x91";
+import { mutableState } from "./state-v2.js?v=x91";
+import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x91";
+import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x91";
 import {
   showToast,
   abbreviateModel
-} from "./ui.js?v=x89";
-import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x89";
-import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x89";
-import * as postprocess from "./postprocess.js?v=x89";
+} from "./ui.js?v=x91";
+import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x91";
+import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x91";
+import * as postprocess from "./postprocess.js?v=x91";
 
 
 export function renderQueue() {
@@ -438,6 +438,71 @@ export function pullFromPhotoCraft(timeoutMs = 120000) {
       timeoutMs);
     window.addEventListener("message", onMessage);
     window.parent.postMessage({ type: "photocraft-ai-want-source", id, references: wantsRefs }, "*");
+  });
+}
+
+/** The layers of the PhotoCraft document, asked from the panel (which alone can read PhotoCraft). */
+export function fetchPhotoCraftLayers(timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    if (window.parent === window) { resolve([]); return; }
+    const id = "pcl-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    let timer = null;
+    const finish = (v) => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+      resolve(v);
+    };
+    function onMessage(ev) {
+      const d = ev.data;
+      if (ev.source !== window.parent) return;
+      if (!d || d.type !== "photocraft-ai-layers" || d.id !== id) return;
+      finish(Array.isArray(d.layers) ? d.layers : []);
+    }
+    timer = setTimeout(() => finish([]), timeoutMs);
+    window.addEventListener("message", onMessage);
+    window.parent.postMessage({ type: "photocraft-ai-want-layers", id }, "*");
+  });
+}
+
+/** Export one layer of the open PhotoCraft document as a File (same handshake as pullFromPhotoCraft). */
+export function fetchPhotoCraftLayer(layer, timeoutMs = 180000) {
+  return new Promise((resolve, reject) => {
+    if (window.parent === window) {
+      reject(new Error("Not inside the PhotoCraft AI panel — no editor to read from."));
+      return;
+    }
+    const id = "pcl-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    let timer = null;
+    const finish = (fn, arg) => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+      fn(arg);
+    };
+    function onMessage(ev) {
+      const d = ev.data;
+      if (ev.source !== window.parent) return;
+      if (!d || d.type !== "photocraft-ai-layer" || d.id !== id) return;
+      if (d.error) { finish(reject, new Error(d.error)); return; }
+      const type = d.mime || "image/png";
+      let file;
+      try {
+        file = new File([d.buffer], d.name || "photocraft-layer.png", { type });
+      } catch (e) {
+        finish(reject, new Error("PhotoCraft sent a layer that could not be read"));
+        return;
+      }
+      file.photocraftDoc = d.doc || "";
+      file.photocraftSize = (d.width && d.height) ? [d.width, d.height] : null;
+      finish(resolve, file);
+    }
+    timer = setTimeout(
+      () => finish(reject, new Error("PhotoCraft did not hand the layer over in time")),
+      timeoutMs);
+    window.addEventListener("message", onMessage);
+    window.parent.postMessage({
+      type: "photocraft-ai-want-layer", id,
+      layer: String(layer.id), name: layer.name || "",
+    }, "*");
   });
 }
 
