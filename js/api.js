@@ -4,10 +4,25 @@ export function fetchConfig() {
   return fetch("/api/config").then(r => r.json());
 }
 
-export function fetchModels(unet, mode) {
+export function fetchModels(unet, mode, variantId) {
   let url = `/api/models?current_unet=${encodeURIComponent(unet)}`;
   if (mode) url += `&mode=${encodeURIComponent(mode)}`;
+  if (variantId) url += `&variant_id=${encodeURIComponent(variantId)}`;
   return fetch(url).then(r => r.json());
+}
+
+// Variants: named sets of default overrides attached to a model. With no unet, all of them.
+export function fetchVariants(unet) {
+  const q = unet ? `?unet=${encodeURIComponent(unet)}` : "";
+  return fetch(`/api/variants${q}`).then(r => r.json());
+}
+
+export function saveVariant(body) {
+  return fetch("/api/variants", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then(r => r.json());
 }
 
 export function saveSettings(body) {

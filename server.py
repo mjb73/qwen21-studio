@@ -135,14 +135,84 @@ def _norm_mode(mode) -> str:
     return m if m in ("t2i", "i2i") else "t2i"
 
 
-def get_model_defaults(unet_name, mode="t2i"):
+# ── Model variants ────────────────────────────────────────────────
+# A variant is a named set of default overrides (steps, cfg, LoRAs, sampler …) attached to a
+# model: "Qwen-Image 2.1 (realism)", "Qwen-Image 2.1 (cartoon)". Stored under
+# user_settings["variants"][unet] = [{"id", "name", ...fields}]. A variant layers on top of the
+# model's own defaults; anything it does not set falls back to the model.
+def get_variants(unet_name):
+    settings = _load_user_settings()
+    return [dict(v) for v in settings.get("variants", {}).get(unet_name, [])]
+
+
+def get_all_variants():
+    settings = _load_user_settings()
+    return {u: [dict(v) for v in lst] for u, lst in settings.get("variants", {}).items()}
+
+
+def _variant_fields(fields):
+    return {k: v for k, v in dict(fields or {}).items() if k in PERSISTED_DEFAULT_KEYS}
+
+
+def save_variant(unet_name, name, defaults, variant_id=""):
+    settings = _load_user_settings()
+    variants = settings.setdefault("variants", {}).setdefault(unet_name, [])
+    fields = _variant_fields(defaults)
+    if variant_id:
+        for v in variants:
+            if v.get("id") == variant_id:
+                if name:
+                    v["name"] = name
+                v.update(fields)
+                _save_user_settings(settings)
+                return dict(v)
+        return None
+    v = {"id": uuid.uuid4().hex[:8], "name": name or "Variant", **fields}
+    variants.append(v)
+    _save_user_settings(settings)
+    return dict(v)
+
+
+def clear_variant_fields(unet_name, variant_id):
+    settings = _load_user_settings()
+    for v in settings.get("variants", {}).get(unet_name, []):
+        if v.get("id") == variant_id:
+            for k in list(v.keys()):
+                if k not in ("id", "name"):
+                    del v[k]
+            _save_user_settings(settings)
+            return True
+    return False
+
+
+def delete_variant(unet_name, variant_id):
+    settings = _load_user_settings()
+    all_v = settings.get("variants", {})
+    vs = all_v.get(unet_name, [])
+    new = [v for v in vs if v.get("id") != variant_id]
+    if len(new) == len(vs):
+        return False
+    if new:
+        all_v[unet_name] = new
+    else:
+        all_v.pop(unet_name, None)
+    _save_user_settings(settings)
+    return True
+
+
+def get_model_defaults(unet_name, mode="t2i", variant_id=""):
     mode = _norm_mode(mode)
     settings = _load_user_settings()
     settings = _migrate_legacy_settings(settings)
     preset = shared.get_preset(unet_name)
     base = {**preset, "denoise": 1.0 if mode == "t2i" else 0.8}
     overrides = settings.get("model_settings", {}).get(unet_name, {}).get(mode, {})
-    return {**base, **overrides}
+    result = {**base, **overrides}
+    if variant_id:
+        variant = next((v for v in get_variants(unet_name) if v.get("id") == variant_id), None)
+        if variant:
+            result.update(_variant_fields(variant))
+    return result
 
 
 def save_model_defaults(unet_name, mode, defaults):
@@ -157,9 +227,9 @@ def save_model_defaults(unet_name, mode, defaults):
     settings["model_settings"][unet_name][mode] = defaults
     _save_user_settings(settings)
 
-def get_model_user_settings(unet_name, mode="t2i"):
+def get_model_user_settings(unet_name, mode="t2i", variant_id=""):
     """Legacy compatibility — returns defaults for the requested mode."""
-    defaults = get_model_defaults(unet_name, mode)
+    defaults = get_model_defaults(unet_name, mode, variant_id)
     return {
         "lora1_name": defaults.get("lora1_name", "none"),
         "lora1_strength": defaults.get("lora1_strength", 0.0),
@@ -314,6 +384,15 @@ class DefaultsRequest(BaseModel):
     action: str = "load"
     unet_name: str = ""
     mode: str = "t2i"
+    variant_id: str = ""
+    defaults: Dict[str, Any] = Field(default_factory=dict)
+
+
+class VariantsRequest(BaseModel):
+    action: str = "list"
+    unet_name: str = ""
+    id: str = ""
+    name: str = ""
     defaults: Dict[str, Any] = Field(default_factory=dict)
 
 
@@ -443,12 +522,13 @@ def handle_config():
 
 
 @app.get("/api/models")
-def handle_models(current_unet: str = "", mode: str = "t2i"):
+def handle_models(current_unet: str = "", mode: str = "t2i", variant_id: str = ""):
     mode = _norm_mode(mode)
     result = shared.refresh_models(current_unet)
     if current_unet:
-        result["preset"] = get_model_defaults(current_unet, mode)
-        result["user_settings"] = get_model_user_settings(current_unet, mode)
+        result["preset"] = get_model_defaults(current_unet, mode, variant_id)
+        result["user_settings"] = get_model_user_settings(current_unet, mode, variant_id)
+        result["variant_id"] = variant_id
     return {"status": "ok", **result}
 
 
@@ -1236,17 +1316,28 @@ def handle_defaults(req: DefaultsRequest):
             status_code=400,
         )
     if action == "load":
-        defaults = get_model_defaults(req.unet_name, req.mode)
+        defaults = get_model_defaults(req.unet_name, req.mode, req.variant_id)
         loras = shared.get_loras_for_model(req.unet_name)
         return {"status": "ok", "defaults": defaults, "loras": loras}
     elif action == "save":
+        merged = {**get_model_defaults(req.unet_name, req.mode, req.variant_id), **req.defaults}
+        merged = {k: v for k, v in merged.items() if k in PERSISTED_DEFAULT_KEYS}
+        if req.variant_id:
+            saved = save_variant(req.unet_name, "", merged, req.variant_id)
+            if not saved:
+                return JSONResponse(
+                    {"status": "error", "message": "No such variant"}, status_code=404
+                )
+            return {
+                "status": "ok",
+                "defaults": merged,
+                "message": f"Saved variant {saved['name']}",
+            }
         # Merge rather than replace, so a caller may post the few fields it
         # owns (the Prompt tab auto-save sends only generation params) without
         # wiping keys it does not know about (clip/vae written by the Defaults
         # tab). get_model_defaults already folds in the shipped preset, so the
         # stored entry stays a complete record either way.
-        merged = {**get_model_defaults(req.unet_name, req.mode), **req.defaults}
-        merged = {k: v for k, v in merged.items() if k in PERSISTED_DEFAULT_KEYS}
         save_model_defaults(req.unet_name, req.mode, merged)
         return {
             "status": "ok",
@@ -1254,6 +1345,9 @@ def handle_defaults(req: DefaultsRequest):
             "message": f"Saved {req.mode} defaults for {req.unet_name}",
         }
     elif action == "reset":
+        if req.variant_id:
+            clear_variant_fields(req.unet_name, req.variant_id)
+            return {"status": "ok", "defaults": get_model_defaults(req.unet_name, req.mode)}
         settings = _load_user_settings()
         if req.unet_name in settings.get("model_settings", {}):
             if req.mode in settings["model_settings"][req.unet_name]:
@@ -1269,6 +1363,34 @@ def handle_defaults(req: DefaultsRequest):
             {"status": "error", "message": f"Unknown action: {action}"},
             status_code=400,
         )
+
+
+@app.get("/api/variants")
+def handle_variants(unet: str = ""):
+    if unet:
+        return {"status": "ok", "unet": unet, "variants": get_variants(unet)}
+    return {"status": "ok", "variants": get_all_variants()}
+
+
+@app.post("/api/variants")
+def handle_variants_save(req: VariantsRequest):
+    if req.action == "save":
+        if not req.unet_name:
+            return JSONResponse({"status": "error", "message": "unet_name is required"}, status_code=400)
+        if not req.id and not req.name.strip():
+            return JSONResponse({"status": "error", "message": "A variant needs a name"}, status_code=400)
+        saved = save_variant(req.unet_name, req.name.strip(), req.defaults, req.id)
+        if not saved:
+            return JSONResponse({"status": "error", "message": "No such variant"}, status_code=404)
+        return {"status": "ok", "variant": saved, "variants": get_variants(req.unet_name),
+                "message": f"Saved variant {saved['name']}"}
+    if req.action == "delete":
+        ok = delete_variant(req.unet_name, req.id)
+        if not ok:
+            return JSONResponse({"status": "error", "message": "No such variant"}, status_code=404)
+        return {"status": "ok", "variants": get_variants(req.unet_name),
+                "message": "Deleted variant"}
+    return JSONResponse({"status": "error", "message": f"Unknown action: {req.action}"}, status_code=400)
 
 
 @app.get("/api/system_settings")

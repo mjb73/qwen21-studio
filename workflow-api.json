@@ -25,15 +25,15 @@
       "class_type": "HashTextClipboard",
       "inputs": {
         "use_clipboard": false,
-        "manual_text": "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n#Subject#\n\nEuropean woman in her mid-twenties, fair porcelain skin with a cool pink undertone and a soft luminous finish, oval face with a gently tapered jaw and a small slightly pointed chin, moderately high softly defined cheekbones, straight nose with a narrow bridge and rounded tip, medium-full rose-pink lips with a well-defined cupid's bow, medium-thick softly arched auburn-brown eyebrows, large slightly upturned almond-shaped muted warm brown eyes with faint red flecks, medium curled lashes, auburn hair falling to the shoulders in bouncy brushed-out waves with side-swept bangs and volume at the crown. half-body shot, cropped at the thigh. White crop top, medium breasts and cleavage with high-waisted denim shorts. Arms behind back, chin level. Embarrassed, shy, gaze slightly averted, hesitant small smile, subtle blush across the cheeks.\n\n#style#\nsharp focus, highly detailed."
+        "manual_text": "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n#Subject#\nEuropean woman in her late twenties, fair skin with a neutral undertone and a light matte finish, oval face with a soft rounded jaw and a rounded chin, moderately high cheekbones, straight nose with a slightly rounded tip, medium-full lips in a muted rose tone, medium-thick gently arched light brown brows, almond-shaped soft brown eyes with a green undertone and fine medium lashes, shoulder-length light brown hair, layered waves, slightly off-centre parting with side-swept bangs.\n#Outfit#\nShe is wearing a white fitted cropped tank top, medium breasts, showing cleavage \n#Pose#\nwith her arms relaxed at her sides. Natural soft key lighting on the subject only, sharp focus, highly detailed."
       }
     },
-    "12": {
+    "4": {
       "class_type": "LoraLoader",
       "inputs": {
-        "lora_name": "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
-        "strength_model": 0.0,
-        "strength_clip": 0.0,
+        "lora_name": "qwen/qwen-image-2.1-consistency.safetensors",
+        "strength_model": 1.0,
+        "strength_clip": 1.0,
         "model": [
           "1",
           0
@@ -44,10 +44,20 @@
         ]
       }
     },
-    "8": {
-      "class_type": "LoadImage",
+    "12": {
+      "class_type": "LoraLoader",
       "inputs": {
-        "image": "i2i_input_20261231_222340_279984.png"
+        "lora_name": "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
+        "strength_model": 0.6,
+        "strength_clip": 0.6,
+        "model": [
+          "4",
+          0
+        ],
+        "clip": [
+          "4",
+          1
+        ]
       }
     },
     "6": {
@@ -62,15 +72,15 @@
           0
         ],
         "negative_prompt": "",
-        "resolution": 0,
-        "vae": [
-          "3",
-          0
-        ],
-        "images.image_1": [
-          "8",
-          0
-        ]
+        "resolution": 0
+      }
+    },
+    "8": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 1024,
+        "height": 1536,
+        "batch_size": 1
       }
     },
     "16": {
@@ -87,7 +97,7 @@
     "9": {
       "class_type": "KSampler",
       "inputs": {
-        "seed": 675372075,
+        "seed": 42,
         "control_after_generate": "fixed",
         "steps": 45,
         "cfg": 1.0,
@@ -107,8 +117,8 @@
           1
         ],
         "latent_image": [
-          "6",
-          2
+          "8",
+          0
         ]
       }
     },
@@ -132,16 +142,16 @@
           "10",
           0
         ],
-        "filename_prefix": "20261231_BackgroundPlace-the-subject-directly-in-",
+        "filename_prefix": "20270101_BackgroundPlace-the-subject-directly-in-",
         "extension": "png",
         "steps": 45,
         "cfg": 1.0,
         "modelname_string": "qwen_image_2.1_int8_convrot.safetensors",
         "sampler_name_string": "euler",
         "scheduler_string": "simple",
-        "positive": "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n#Subject#\n\nEuropean woman in her mid-twenties, fair porcelain skin with a cool pink undertone and a soft luminous finish, oval face with a gently tapered jaw and a small slightly pointed chin, moderately high softly defined cheekbones, straight nose with a narrow bridge and rounded tip, medium-full rose-pink lips with a well-defined cupid's bow, medium-thick softly arched auburn-brown eyebrows, large slightly upturned almond-shaped muted warm brown eyes with faint red flecks, medium curled lashes, auburn hair falling to the shoulders in bouncy brushed-out waves with side-swept bangs and volume at the crown. half-body shot, cropped at the thigh. White crop top, medium breasts and cleavage with high-waisted denim shorts. Arms behind back, chin level. Embarrassed, shy, gaze slightly averted, hesitant small smile, subtle blush across the cheeks.\n\n#style#\nsharp focus, highly detailed.",
+        "positive": "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n#Subject#\nEuropean woman in her late twenties, fair skin with a neutral undertone and a light matte finish, oval face with a soft rounded jaw and a rounded chin, moderately high cheekbones, straight nose with a slightly rounded tip, medium-full lips in a muted rose tone, medium-thick gently arched light brown brows, almond-shaped soft brown eyes with a green undertone and fine medium lashes, shoulder-length light brown hair, layered waves, slightly off-centre parting with side-swept bangs.\n#Outfit#\nShe is wearing a white fitted cropped tank top, medium breasts, showing cleavage \n#Pose#\nwith her arms relaxed at her sides. Natural soft key lighting on the subject only, sharp focus, highly detailed.",
         "negative": "",
-        "seed_value": 675372075,
+        "seed_value": 42,
         "width": 1024,
         "height": 1536,
         "lossless_webp": true,

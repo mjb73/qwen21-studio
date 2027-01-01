@@ -1,99 +1,200 @@
-/* defaults.js — defaults tab logic (sub-tabs, mode switching, save/reset) */
+/* defaults.js — defaults tab logic (model picker, variants, save/reset) */
 
-import * as state from "./state-v2.js?v=x78";
-import { fetchDefaults } from "./api.js?v=x78";
-import { showToast, fillSelect } from "./ui.js?v=x78";
+import * as state from "./state-v2.js?v=x81";
+import { mutableState } from "./state-v2.js?v=x81";
+import { fetchDefaults, fetchVariants, saveVariant } from "./api.js?v=x81";
+import { showToast, fillSelect } from "./ui.js?v=x81";
 
 export function getActiveDefaultsModel() {
   const sel = document.getElementById("defaultsModelTabs");
   return (sel && sel.value) || "qwen_image_2.1_int8_convrot.safetensors";
 }
 
+function getActiveVariant() {
+  return (state.defaultsVariant && state.defaultsVariant.value) || "";
+}
+
+// The variant dropdown: "Default" (the model's own defaults) plus one entry per variant.
+function renderVariantOptions(model, keep) {
+  const sel = state.defaultsVariant;
+  if (!sel) return;
+  const variants = mutableState.variants[model] || [];
+  sel.innerHTML = "";
+  const base = document.createElement("option");
+  base.value = "";
+  base.textContent = "Default";
+  sel.appendChild(base);
+  variants.forEach(v => {
+    const opt = document.createElement("option");
+    opt.value = v.id;
+    opt.textContent = v.name;
+    sel.appendChild(opt);
+  });
+  if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
+  else sel.value = "";
+  if (state.btnDeleteVariant) state.btnDeleteVariant.disabled = !sel.value;
+}
+
+function fillFormFromDefaults(data) {
+  if (!data || data.status !== "ok" || !data.defaults) return;
+  const d = data.defaults;
+  const lorasList = (data.loras && data.loras.length > 0) ? data.loras : ["none"];
+  fillSelect(state.defaultsLora1Name, lorasList);
+  fillSelect(state.defaultsLora2Name, lorasList);
+  state.defaultsSampler.value = d.sampler || "euler";
+  state.defaultsScheduler.value = d.scheduler || "simple";
+  state.defaultsSteps.value = d.steps || 8;
+  state.defaultsStepsVal.textContent = d.steps || 8;
+  state.defaultsCFG.value = d.cfg || 1.0;
+  state.defaultsCFGVal.textContent = d.cfg || 1.0;
+  state.defaultsDenoise.value = d.denoise || 1.0;
+  state.defaultsDenoiseVal.textContent = d.denoise || 1.0;
+  state.defaultsMP.value = d.mp || 1.54;
+  state.defaultsAR.value = d.ar || "9:16";
+  state.defaultsLora1Name.value = d.lora1_name || "none";
+  state.defaultsLora1Strength.value = d.lora1_strength || 0.0;
+  state.defaultsLora1StrengthVal.textContent = d.lora1_strength || 0.0;
+  state.defaultsLora2Name.value = d.lora2_name || "none";
+  state.defaultsLora2Strength.value = d.lora2_strength || 0.0;
+  state.defaultsLora2StrengthVal.textContent = d.lora2_strength || 0.0;
+}
+
+function collectFormDefaults() {
+  return {
+    sampler: state.defaultsSampler.value,
+    scheduler: state.defaultsScheduler.value,
+    steps: parseInt(state.defaultsSteps.value, 10),
+    cfg: parseFloat(state.defaultsCFG.value),
+    denoise: parseFloat(state.defaultsDenoise.value),
+    mp: parseFloat(state.defaultsMP.value),
+    ar: state.defaultsAR.value,
+    lora1_name: state.defaultsLora1Name.value,
+    lora1_strength: parseFloat(state.defaultsLora1Strength.value),
+    lora2_name: state.defaultsLora2Name.value,
+    lora2_strength: parseFloat(state.defaultsLora2Strength.value),
+  };
+}
+
+function refreshVariants(model, keep, after) {
+  return fetchVariants(model).then(vdata => {
+    if (vdata && vdata.status === "ok") {
+      mutableState.variants[model] = vdata.variants || [];
+      renderVariantOptions(model, keep);
+      try { window.dispatchEvent(new CustomEvent("variants-changed")); } catch (e) {}
+    }
+    if (typeof after === "function") after();
+  }).catch(() => {});
+}
+
 export function loadDefaultsTab() {
   const model = getActiveDefaultsModel();
   const mode = state.defaultsMode.value || "t2i";
-  fetchDefaults({ action: "load", unet_name: model, mode })
-    .then(data => {
-      if (data.status !== "ok") return;
-      const d = data.defaults || {};
-      const lorasList = (data.loras && data.loras.length > 0) ? data.loras : ["none"];
-      fillSelect(state.defaultsLora1Name, lorasList);
-      fillSelect(state.defaultsLora2Name, lorasList);
-      state.defaultsSampler.value = d.sampler || "euler";
-      state.defaultsScheduler.value = d.scheduler || "simple";
-      state.defaultsSteps.value = d.steps || 8;
-      state.defaultsStepsVal.textContent = d.steps || 8;
-      state.defaultsCFG.value = d.cfg || 1.0;
-      state.defaultsCFGVal.textContent = d.cfg || 1.0;
-      state.defaultsDenoise.value = d.denoise || 1.0;
-      state.defaultsDenoiseVal.textContent = d.denoise || 1.0;
-      state.defaultsMP.value = d.mp || 1.54;
-      state.defaultsAR.value = d.ar || "9:16";
-      state.defaultsLora1Name.value = d.lora1_name || "none";
-      state.defaultsLora1Strength.value = d.lora1_strength || 0.0;
-      state.defaultsLora1StrengthVal.textContent = d.lora1_strength || 0.0;
-      state.defaultsLora2Name.value = d.lora2_name || "none";
-      state.defaultsLora2Strength.value = d.lora2_strength || 0.0;
-      state.defaultsLora2StrengthVal.textContent = d.lora2_strength || 0.0;
-    });
+  const wanted = getActiveVariant();
+  fetchDefaults({ action: "load", unet_name: model, mode, variant_id: wanted })
+    .then(fillFormFromDefaults);
+  refreshVariants(model, wanted);
 }
 
 export function saveDefaults() {
   const model = getActiveDefaultsModel();
   const mode = state.defaultsMode.value || "t2i";
-  const payload = {
+  const variant = getActiveVariant();
+  fetchDefaults({
     action: "save",
     unet_name: model,
     mode,
-    defaults: {
-      sampler: state.defaultsSampler.value,
-      scheduler: state.defaultsScheduler.value,
-      steps: parseInt(state.defaultsSteps.value),
-      cfg: parseFloat(state.defaultsCFG.value),
-      denoise: parseFloat(state.defaultsDenoise.value),
-      mp: parseFloat(state.defaultsMP.value),
-      ar: state.defaultsAR.value,
-      lora1_name: state.defaultsLora1Name.value,
-      lora1_strength: parseFloat(state.defaultsLora1Strength.value),
-      lora2_name: state.defaultsLora2Name.value,
-      lora2_strength: parseFloat(state.defaultsLora2Strength.value),
-    },
-  };
-  fetchDefaults(payload)
-    .then(data => {
-      showToast(data.message || "Defaults saved", data.status === "ok" ? "success" : "error");
-    });
+    variant_id: variant,
+    defaults: collectFormDefaults(),
+  }).then(data => {
+    showToast(data.message || "Defaults saved", data.status === "ok" ? "success" : "error");
+  });
 }
 
 export function resetDefaults() {
   const model = getActiveDefaultsModel();
   const mode = state.defaultsMode.value || "t2i";
-  fetchDefaults({ action: "reset", unet_name: model, mode })
+  const variant = getActiveVariant();
+  fetchDefaults({ action: "reset", unet_name: model, mode, variant_id: variant })
     .then(data => {
-      if (data.status !== "ok" || !data.defaults) {
+      if (data.status !== "ok") {
         showToast(data.message || "Could not reset defaults", "error");
         return;
       }
-      if (data.status === "ok" && data.defaults) {
-        const d = data.defaults;
-        state.defaultsSampler.value = d.sampler || "euler";
-        state.defaultsScheduler.value = d.scheduler || "simple";
-        state.defaultsSteps.value = d.steps || 8;
-        state.defaultsStepsVal.textContent = d.steps || 8;
-        state.defaultsCFG.value = d.cfg || 1.0;
-        state.defaultsCFGVal.textContent = d.cfg || 1.0;
-        state.defaultsDenoise.value = d.denoise || 1.0;
-        state.defaultsDenoiseVal.textContent = d.denoise || 1.0;
-        state.defaultsMP.value = d.mp || 1.54;
-        state.defaultsAR.value = d.ar || "9:16";
-        state.defaultsLora1Name.value = d.lora1_name || "none";
-        state.defaultsLora1Strength.value = d.lora1_strength || 0.0;
-        state.defaultsLora1StrengthVal.textContent = d.lora1_strength || 0.0;
-        state.defaultsLora2Name.value = d.lora2_name || "none";
-        state.defaultsLora2Strength.value = d.lora2_strength || 0.0;
-        state.defaultsLora2StrengthVal.textContent = d.lora2_strength || 0.0;
-      }
-      showToast("Defaults reset to config", "success");
+      fillFormFromDefaults(data);
+      showToast(variant ? "Variant reset to model defaults" : "Defaults reset to config", "success");
     })
     .catch(() => showToast("Failed to reset defaults", "error"));
+}
+
+// ── Variants: create / delete ────────────────────────────────────────────────────────────────
+function openNewVariantRow() {
+  if (!state.variantNewRow) return;
+  state.variantNewRow.classList.remove("hidden");
+  if (state.variantNameInput) { state.variantNameInput.value = ""; state.variantNameInput.focus(); }
+}
+
+function closeNewVariantRow() {
+  if (state.variantNewRow) state.variantNewRow.classList.add("hidden");
+}
+
+export function bindDefaultsTab() {
+  if (state.defaultsModelTabs) {
+    state.defaultsModelTabs.addEventListener("change", () => {
+      // A different model has its own variants: start from its Default.
+      if (state.defaultsVariant) state.defaultsVariant.value = "";
+      loadDefaultsTab();
+    });
+  }
+  if (state.defaultsMode) state.defaultsMode.addEventListener("change", loadDefaultsTab);
+  if (state.defaultsVariant) {
+    state.defaultsVariant.addEventListener("change", () => {
+      if (state.btnDeleteVariant) state.btnDeleteVariant.disabled = !state.defaultsVariant.value;
+      loadDefaultsTab();
+    });
+  }
+  if (state.btnNewVariant) state.btnNewVariant.addEventListener("click", openNewVariantRow);
+  if (state.btnVariantCancel) state.btnVariantCancel.addEventListener("click", closeNewVariantRow);
+  if (state.variantNameInput) {
+    state.variantNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); addVariant(); }
+      if (e.key === "Escape") closeNewVariantRow();
+    });
+  }
+  if (state.btnVariantAdd) state.btnVariantAdd.addEventListener("click", addVariant);
+  if (state.btnDeleteVariant) {
+    state.btnDeleteVariant.addEventListener("click", () => {
+      const model = getActiveDefaultsModel();
+      const id = getActiveVariant();
+      if (!id) { showToast("Pick a variant to delete", "error"); return; }
+      saveVariant({ action: "delete", unet_name: model, id }).then(data => {
+        showToast(data.message || "Deleted variant", data.status === "ok" ? "success" : "error");
+        closeNewVariantRow();
+        refreshVariants(model, "", loadDefaultsTab);
+      }).catch(() => showToast("Could not delete the variant", "error"));
+    });
+  }
+  if (state.btnSaveDefaults) state.btnSaveDefaults.addEventListener("click", saveDefaults);
+  if (state.btnResetDefaults) state.btnResetDefaults.addEventListener("click", resetDefaults);
+}
+
+function addVariant() {
+  const model = getActiveDefaultsModel();
+  const name = ((state.variantNameInput && state.variantNameInput.value) || "").trim();
+  if (!name) {
+    showToast("Type a name for the variant", "error");
+    if (state.variantNameInput) state.variantNameInput.focus();
+    return;
+  }
+  // Starts from whatever the form shows now (so a tweaked model defaults can be saved as-is).
+  saveVariant({ action: "save", unet_name: model, name, defaults: collectFormDefaults() })
+    .then(data => {
+      if (data.status !== "ok") {
+        showToast(data.message || "Could not create the variant", "error");
+        return;
+      }
+      closeNewVariantRow();
+      showToast(data.message || `Created ${name}`, "success");
+      refreshVariants(model, data.variant && data.variant.id, loadDefaultsTab);
+    })
+    .catch(() => showToast("Could not create the variant", "error"));
 }

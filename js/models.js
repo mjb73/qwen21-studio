@@ -7,10 +7,10 @@
  * them back and the server writes config.json (plus the presets/lists the rest of the app reads).
  */
 
-import * as state from "./state-v2.js?v=x78";
-import { mutableState } from "./state-v2.js?v=x78";
-import { fetchRegistry, saveRegistry, detectComfy, fetchConfig } from "./api.js?v=x78";
-import { showToast, fillSelect, fillModelSelect } from "./ui.js?v=x78";
+import * as state from "./state-v2.js?v=x81";
+import { mutableState } from "./state-v2.js?v=x81";
+import { fetchRegistry, saveRegistry, detectComfy, fetchConfig, fetchVariants } from "./api.js?v=x81";
+import { showToast, fillSelect, fillModelSelect } from "./ui.js?v=x81";
 
 let reg = null;          // last /api/registry payload
 let dirty = false;       // unsaved edits exist
@@ -242,19 +242,32 @@ function refreshAppFromRegistry(data) {
   // model list and the Defaults sub-tabs from the payload the server just returned.
   // The select value stays the file name (that is what the API takes); the label shown to the
   // user is the friendly model name from the registry ("Qwen-Image 2.1", not the .safetensors file).
+  mutableState.modelLabels = Object.fromEntries((data.models || []).map(m => [m.unet, m.name || ""]));
   const info = (data.models || []).map(m => ({
     name: m.unet,
-    label: m.name || "",
+    label: m.name || "", 
     kind: /\.gguf$/i.test(m.unet) ? "gguf" : "safetensors",
     size_gb: null,
   }));
   const names = info.map(i => i.name);
   if (state.unetName) {
     const previous = state.unetName.value;
+    const prevOpt = state.unetName.selectedOptions[0];
+    const prevVar = (prevOpt && prevOpt.dataset && prevOpt.dataset.variant) || "";
     fillModelSelect(state.unetName, info, names);
-    if (names.includes(previous)) state.unetName.value = previous;
+    const hit = [...state.unetName.options].find(o => o.value === previous && (o.dataset.variant || "") === prevVar)
+      || [...state.unetName.options].find(o => o.value === previous);
+    if (hit) hit.selected = true;
   }
   rebuildDefaultsTabs(data.models || []);
+  // Variants may have been created before this page loaded (another window, a saved file):
+  // pull the full list so the model picker can show them under "Variants".
+  api.fetchVariants().then(v => {
+    if (v && v.status === "ok" && v.variants) {
+      mutableState.variants = v.variants;
+      try { window.dispatchEvent(new CustomEvent("variants-changed")); } catch (e) {}
+    }
+  }).catch(() => {});
   try { window.dispatchEvent(new CustomEvent("registry-saved", { detail: { models: data.models || [] } })); } catch (e) {}
 }
 

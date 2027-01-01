@@ -1,16 +1,16 @@
 /* generate.js — job queue logic, polling, generation workflow, image upload handling */
 
-import * as state from "./state-v2.js?v=x78";
-import { mutableState } from "./state-v2.js?v=x78";
-import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x78";
-import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x78";
+import * as state from "./state-v2.js?v=x81";
+import { mutableState } from "./state-v2.js?v=x81";
+import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x81";
+import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x81";
 import {
   showToast,
   abbreviateModel
-} from "./ui.js?v=x78";
-import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x78";
-import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x78";
-import * as postprocess from "./postprocess.js?v=x78";
+} from "./ui.js?v=x81";
+import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x81";
+import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x81";
+import * as postprocess from "./postprocess.js?v=x81";
 
 
 export function renderQueue() {
@@ -284,10 +284,48 @@ export function resetGenerateBtn() {
   state.btnGenerate.textContent = "Generate Image";
 }
 
+/** Show the thumbnail of image 1 (the file picked as the edit target). */
+export function showImage1Preview(file, url) {
+  const row = state.image1PreviewRow;
+  const img = state.image1Preview;
+  const meta = state.image1PreviewMeta;
+  if (!row || !img) return;
+  if (url) {
+    if (mutableState.image1PreviewUrl && mutableState.image1PreviewUrl !== url) {
+      URL.revokeObjectURL(mutableState.image1PreviewUrl);
+    }
+    mutableState.image1PreviewUrl = url;
+    img.src = url;
+  }
+  const name = (file && file.name) || "image 1";
+  const w = file && file.photocraftSize ? file.photocraftSize[0] : 0;
+  const h = file && file.photocraftSize ? file.photocraftSize[1] : 0;
+  if (meta) meta.textContent = (w && h) ? `${name} · ${w}×${h}` : name;
+  row.style.display = "flex";
+}
+
+/** Hide the image 1 preview (no picture chosen, or the PhotoCraft source was unticked). */
+export function clearImage1Preview() {
+  const row = state.image1PreviewRow;
+  const img = state.image1Preview;
+  if (img) img.removeAttribute("src");
+  if (state.image1PreviewMeta) state.image1PreviewMeta.textContent = "";
+  if (row) row.style.display = "none";
+  if (mutableState.image1PreviewUrl) {
+    URL.revokeObjectURL(mutableState.image1PreviewUrl);
+    mutableState.image1PreviewUrl = null;
+  }
+}
+
 export function handleImageUpload(file) {
   if (!file || !file.type.startsWith("image/")) return Promise.resolve(false);
 
   const objectUrl = URL.createObjectURL(file);
+
+  // The picture chosen as image 1 is shown right under the file input: a thumbnail and the file's
+  // name/size. The prompt says "image 1", so the picture that name refers to should be visible.
+  // Its own object URL: the one below is revoked as soon as the dimensions are read.
+  showImage1Preview(file, URL.createObjectURL(file));
 
   // Resolves when the picture's own size is known. The panel pulls the editor's document right
   // before Generate, so the caller has to be able to wait for that: I2I derives its dimensions
@@ -441,6 +479,8 @@ export async function uploadReferenceFiles(refs, ignored) {
   for (const ref of list) {
     const slot = parseInt(ref.slot, 10) || 2;
     const blob = new Blob([ref.buffer], { type: ref.mime || "image/png" });
+    // The thumbnail the chip shows. Built from the same blob, and kept until clearReferences.
+    const previewUrl = URL.createObjectURL(blob);
     const formData = new FormData();
     formData.append("file", blob, ref.name || `image_${slot}.png`);
     try {
@@ -452,11 +492,14 @@ export async function uploadReferenceFiles(refs, ignored) {
           filename: data.filename,
           width: data.width,
           height: data.height,
+          previewUrl,
         });
       } else {
+        URL.revokeObjectURL(previewUrl);
         failures.push(`image ${slot}: ${data.message || "upload failed"}`);
       }
     } catch (e) {
+      URL.revokeObjectURL(previewUrl);
       failures.push(`image ${slot}: ${e.message || "upload error"}`);
     }
   }
@@ -467,6 +510,9 @@ export async function uploadReferenceFiles(refs, ignored) {
 }
 
 export function clearReferences() {
+  for (const r of (mutableState.referenceFilenames || [])) {
+    if (r && r.previewUrl) URL.revokeObjectURL(r.previewUrl);
+  }
   mutableState.referenceFilenames = [];
   mutableState.ignoredRefLayers = [];
   renderRefStrip();
@@ -495,7 +541,10 @@ export function renderRefStrip() {
         .trim();
       const dims = r.width && r.height ? ` <span class="ref-dims">${r.width}×${r.height}</span>` : "";
       const label = extra ? ` ${esc(extra)}` : "";
-      return `<span class="ref-chip" title="${esc(r.name)}">` +
+      const thumb = r.previewUrl
+        ? `<img class="ref-thumb" src="${esc(r.previewUrl)}" alt="image ${r.slot} preview">`
+        : "";
+      return `<span class="ref-chip" title="${esc(r.name)}">` + thumb +
              `<b>image ${r.slot}</b>${label}${dims}</span>`;
     })
     .join("") +

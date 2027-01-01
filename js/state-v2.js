@@ -31,6 +31,8 @@ export const mutableState = {
   nextJobId: 1,
 
   modelUserSettings: {},
+  variants: {},          // per-model variant lists, {unet: [{id, name, ...fields}]}
+  modelLabels: {},       // friendly names from the registry, {unet: name}
 
   _savedT2IDims: null,
   _detectorImg: null,
@@ -105,6 +107,9 @@ export const pcSource = document.getElementById("pcSource");
 export const pcSourceLabel = document.getElementById("pcSourceLabel");
 export const pcSourceWrap = document.getElementById("pcSourceWrap");
 export const refStrip = document.getElementById("refStrip");
+export const image1PreviewRow = document.getElementById("image1PreviewRow");
+export const image1Preview = document.getElementById("image1Preview");
+export const image1PreviewMeta = document.getElementById("image1PreviewMeta");
 export const width = document.getElementById("width");
 export const height = document.getElementById("height");
 export const seed = document.getElementById("seed");
@@ -137,6 +142,13 @@ export const btnOpenOutput = document.getElementById("btnOpenOutput");
 export const btnResetPrompt = document.getElementById("btnResetPrompt");
 
 export const defaultsModelTabs = document.getElementById("defaultsModelTabs");
+export const defaultsVariant = document.getElementById("defaultsVariant");
+export const btnNewVariant = document.getElementById("btnNewVariant");
+export const btnDeleteVariant = document.getElementById("btnDeleteVariant");
+export const variantNewRow = document.getElementById("variantNewRow");
+export const variantNameInput = document.getElementById("variantNameInput");
+export const btnVariantAdd = document.getElementById("btnVariantAdd");
+export const btnVariantCancel = document.getElementById("btnVariantCancel");
 export const defaultsMode = document.getElementById("defaultsMode");
 export const defaultsModeRow = document.getElementById("defaultsModeRow");
 export const defaultsModelSections = document.getElementById("defaultsModelSections");
@@ -229,4 +241,11 @@ export function getModelData(unet, mode) {
   const key = mode !== undefined ? msKey(unet, mode)
     : msKey(unet, (typeof document !== "undefined" && document.getElementById("generationMode")?.value === "I2I") ? "i2i" : "t2i");
   return mutableState.modelUserSettings[key] || mutableState.modelUserSettings[unet] || null;
+}
+
+// The variant picked in Generation Setup: the base model lives on the option's value (so
+// every existing `unetName.value` read keeps working); the variant id rides a data attribute.
+export function currentVariantId() {
+  const opt = unetName && unetName.selectedOptions && unetName.selectedOptions[0];
+  return (opt && opt.dataset && opt.dataset.variant) || "";
 }

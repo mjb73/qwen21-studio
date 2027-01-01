@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ComfyUI Generator</title>
-  <link rel="stylesheet" href="/styles.css?v=x71">
+  <link rel="stylesheet" href="/styles.css?v=x81">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
 </head>
@@ -136,6 +136,13 @@
                  model takes one picture only. js/main.js sets it from the same test that decides
                  whether references may be sent (updatePcSourceLabel). -->
             <label for="pcSource" id="pcSourceLabel">Use the layers named image 1, image 2 … in PhotoCraft</label>
+          </div>
+          <!-- Preview of image 1 as chosen (or pulled from PhotoCraft): a small thumbnail with
+               the file's name and size underneath, so the picture that will be edited is visible
+               here rather than only named by the file input. -->
+          <div class="upload-preview-row" id="image1PreviewRow" style="display:none;">
+            <img class="upload-thumb" id="image1Preview" alt="Image 1 preview">
+            <span class="upload-preview-meta" id="image1PreviewMeta"></span>
           </div>
           <!-- image_2 … image_N: the layers in the open document named "image 2", "image 3" …
                arrive with the pull and are shown here, because the prompt refers to them by number. -->
@@ -295,6 +302,23 @@
              A model's encoder and VAE are set in the Models tab, so this tab only carries the numbers. -->
         <div class="field">
           <select id="defaultsModelTabs" aria-label="Model"></select>
+        </div>
+
+        <!-- Variants of the picked model: named sets of defaults ("Qwen-Image 2.1 (realism)") -->
+        <div class="field">
+          <label for="defaultsVariant">Variant</label>
+          <div class="folder-row">
+            <select id="defaultsVariant" aria-label="Variant"></select>
+            <button type="button" class="btn secondary" id="btnNewVariant" title="Create a variant of this model">+ New</button>
+            <button type="button" class="btn secondary" id="btnDeleteVariant" title="Delete the selected variant">Delete</button>
+          </div>
+        </div>
+        <div class="field hidden" id="variantNewRow">
+          <div class="folder-row">
+            <input type="text" id="variantNameInput" placeholder="Variant name, e.g. realism" aria-label="Variant name">
+            <button type="button" class="btn primary" id="btnVariantAdd">Add</button>
+            <button type="button" class="btn secondary" id="btnVariantCancel">Cancel</button>
+          </div>
         </div>
 
         <div class="btn-row" style="margin-top:8px;">
@@ -546,6 +570,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/js/main.js?v=x78"></script>
+  <script type="module" src="/js/main.js?v=x81"></script>
 </body>
 </html>

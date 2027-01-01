@@ -1,11 +1,11 @@
 /* ui.js — helper functions (toast, autoResizeTextarea, bindRange, cursor glow, tab switching, etc.) */
 
-import * as state from "./state-v2.js?v=x78";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x78";
-import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x78";
-import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims, i2iAspectMatchesSource } from "./dimensions.js?v=x78";
-import { updateDimensionVisibility } from "./dimensions.js?v=x78";
-import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x78";
+import * as state from "./state-v2.js?v=x81";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x81";
+import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x81";
+import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims, i2iAspectMatchesSource } from "./dimensions.js?v=x81";
+import { updateDimensionVisibility } from "./dimensions.js?v=x81";
+import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x81";
 
 export { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, updateDimensionVisibility, snapI2IDims, i2iAspectMatchesSource };
 
@@ -37,9 +37,11 @@ export function fillSelect(sel, options) {
  * extension is used and every entry lands in its correct group anyway.
  */
 export function fillModelSelect(sel, info, fallbackNames) {
+  const labels = mutableState.modelLabels || {};
   const models = (Array.isArray(info) && info.length) ? info
     : (fallbackNames || []).map(n => ({
         name: n,
+        label: labels[n] || "",
         kind: /\.gguf$/i.test(n) ? "gguf" : "safetensors",
         size_gb: null,
       }));
@@ -56,13 +58,34 @@ export function fillModelSelect(sel, info, fallbackNames) {
     inGroup.forEach(m => {
       const opt = document.createElement("option");
       opt.value = m.name;
-      opt.textContent = (m.label || m.name.replace(/\.(gguf|safetensors)$/, ""))
+      opt.textContent = (m.label || labels[m.name] || m.name.replace(/\.(gguf|safetensors)$/, ""))
         + (m.size_gb ? `  (${m.size_gb} GB)` : "");
       opt.title = m.name;
       og.appendChild(opt);
     });
     sel.appendChild(og);
   });
+  // Variants of a model ("Qwen-Image 2.1 (realism)") ride the same select: the option's value
+  // stays the model file so every unet_name read keeps working, the variant id is a data attr.
+  const byUnet = mutableState.variants || {};
+  const rows = [];
+  models.forEach(m => {
+    const label = m.label || labels[m.name] || m.name.replace(/\.(gguf|safetensors)$/, "");
+    (byUnet[m.name] || []).forEach(v => rows.push({ unet: m.name, label: `${label} (${v.name})`, id: v.id }));
+  });
+  if (rows.length) {
+    const og = document.createElement("optgroup");
+    og.label = "Variants";
+    rows.forEach(r => {
+      const opt = document.createElement("option");
+      opt.value = r.unet;
+      opt.textContent = r.label;
+      opt.dataset.variant = r.id;
+      opt.title = r.unet;
+      og.appendChild(opt);
+    });
+    sel.appendChild(og);
+  }
 }
 
 /** True when a profile is meant for this model file (a profile with no `models` list applies to all). */
@@ -295,8 +318,10 @@ export function applyPromptDefaultsFromModel(unet, mode) {
 
   const preset = data.preset || {};
   const user = data.user_settings || {};
-  // Defaults saved in Defaults tab (per-model, per-mode)
-  const saved = mutableState.config?.defaults?.[unet]?.[mode] || {};
+  // Defaults saved in Defaults tab (per-model, per-mode). A variant is a complete snapshot of its
+  // own, so the model's saved defaults must not sit between it and the shipped preset.
+  const variantId = state.currentVariantId();
+  const saved = variantId ? {} : (mutableState.config?.defaults?.[unet]?.[mode] || {});
 
   function pick(field, fallback) {
     if (user[field] !== undefined && user[field] !== null) return user[field];
@@ -393,7 +418,7 @@ export function applyPreset(unet) {
   // Returns the promise: the fields below land after a round-trip, and callers that read them
   // (the reference strip, the PhotoCraft checkbox wording, the template button) must wait for it —
   // a plain call left them judging the outgoing model's clip type.
-  return fetchModels(unet, mode)
+  return fetchModels(unet, mode, state.currentVariantId())
     .then(data => {
       if (data.status !== "ok") return;
       mutableState.modelUserSettings[msKey(unet, mode)] = data;
@@ -486,6 +511,7 @@ function collectGenerationSettings() {
   const payload = {
     unet_name: state.unetName.value,
     mode,
+    variant_id: state.currentVariantId(),
     defaults: {
       sampler: state.promptSampler ? state.promptSampler.value : undefined,
       scheduler: state.promptScheduler ? state.promptScheduler.value : undefined,

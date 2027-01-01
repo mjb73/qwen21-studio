@@ -1,8 +1,8 @@
 /* dimensions.js — aspect ratio parsing, dimension calculation, I2I dimension updates */
 
-import * as state from "./state-v2.js?v=x78";
-import { mutableState } from "./state-v2.js?v=x78";
-import { calcDimensionsApi } from "./api.js?v=x78";
+import * as state from "./state-v2.js?v=x81";
+import { mutableState } from "./state-v2.js?v=x81";
+import { calcDimensionsApi } from "./api.js?v=x81";
 
 export function parseAspectRatio(arStr) {
   arStr = (arStr || "").trim();

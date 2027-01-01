@@ -1,18 +1,18 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x78";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x78";
-import * as api from "./api.js?v=x78";
-import * as ui from "./ui.js?v=x78";
-import * as generate from "./generate.js?v=x78";
-import { MAX_SEED } from "./constants.js?v=x78";
-import { initQwenTemplates } from "./qwen-templates.js?v=x78";
-import { setOutputMode } from "./animation.js?v=x78";
-import * as cropper from "./cropper.js?v=x78";
-import * as defaults from "./defaults.js?v=x78";
-import * as models from "./models.js?v=x78";
-import * as postprocess from "./postprocess.js?v=x78";
-import { initBridge, sendRender } from "./bridge.js?v=x78";
+import * as state from "./state-v2.js?v=x81";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x81";
+import * as api from "./api.js?v=x81";
+import * as ui from "./ui.js?v=x81";
+import * as generate from "./generate.js?v=x81";
+import { MAX_SEED } from "./constants.js?v=x81";
+import { initQwenTemplates } from "./qwen-templates.js?v=x81";
+import { setOutputMode } from "./animation.js?v=x81";
+import * as cropper from "./cropper.js?v=x81";
+import * as defaults from "./defaults.js?v=x81";
+import * as models from "./models.js?v=x81";
+import * as postprocess from "./postprocess.js?v=x81";
+import { initBridge, sendRender } from "./bridge.js?v=x81";
 import { initAdjustments } from "./adjustments.js?v=x66";
 
 /**
@@ -106,7 +106,13 @@ if (themeSelect) {
 }
 
 // ── Init ───────────────────────────────────
-api.fetchConfig()
+api.fetchVariants()
+  .then(v => {
+    mutableState.variants = (v && v.variants) || {};
+    try { window.dispatchEvent(new CustomEvent("variants-changed")); } catch (e) {}
+  })
+  .catch(() => {})
+  .then(() => api.fetchConfig())
   .then(data => {
     mutableState.config = data;
     if (data.paths) mutableState.configPaths = data.paths;
@@ -120,7 +126,7 @@ api.fetchConfig()
     // Pre-populate prompt fields for the current (T2I) mode
     const initialUnet = data.default_unet;
     const initialMode = state.generationMode.value === "I2I" ? "i2i" : "t2i";
-    return api.fetchModels(initialUnet, initialMode)
+    return api.fetchModels(initialUnet, initialMode, state.currentVariantId())
       .then(d => {
         if (d.status === "ok") {
           mutableState.modelUserSettings[msKey(initialUnet, initialMode)] = d;
@@ -381,8 +387,9 @@ state.unetName.addEventListener("change", () => {
   // first and write the OUTGOING model's values under the incoming name.
   ui.setAutosaveSuspended(true);
 
+  const variantId = state.currentVariantId();
   // Always fetch fresh model data for the current mode
-  api.fetchModels(unet, mode)
+  api.fetchModels(unet, mode, variantId)
     .then(data => {
       if (data.status !== "ok") return;
       mutableState.modelUserSettings[msKey(unet, mode)] = data;
@@ -417,6 +424,20 @@ state.unetName.addEventListener("change", () => {
 // the encoder must move the PhotoCraft wording and the template button with it.
 if (state.clipType) state.clipType.addEventListener("change", () => updateModelDependentUi());
 
+// Variants changed in the Defaults tab: rebuild the Generation Setup model list with them, keeping
+// the current pick (base or variant) selected.
+window.addEventListener("variants-changed", () => {
+  const sel = state.unetName;
+  if (!sel) return;
+  const cur = sel.selectedOptions[0];
+  const prevVal = sel.value;
+  const prevVar = (cur && cur.dataset && cur.dataset.variant) || "";
+  ui.fillModelSelect(sel, mutableState.config?.unet_info, mutableState.config?.unet_models);
+  const hit = [...sel.options].find(o => o.value === prevVal && (o.dataset.variant || "") === prevVar)
+    || [...sel.options].find(o => o.value === prevVal);
+  if (hit) hit.selected = true;
+});
+
 // ── Random seed ────────────────────────────
 state.btnRandomSeed.addEventListener("click", () => {
   state.seed.value = Math.floor(Math.random() * MAX_SEED);
@@ -428,8 +449,11 @@ state.btnRefreshModels.addEventListener("click", () => {
   api.fetchModels(unet)
     .then(data => {
       if (data.status === "ok") {
+        const prevOpt = state.unetName.selectedOptions[0];
+        const prevVar = (prevOpt && prevOpt.dataset && prevOpt.dataset.variant) || "";
         ui.fillModelSelect(state.unetName, data.unet_info, data.unet_models);
-        state.unetName.value = unet;
+        const hit = [...state.unetName.options].find(o => o.value === unet && (o.dataset.variant || "") === prevVar);
+        if (hit) hit.selected = true; else state.unetName.value = unet;
         ui.fillLoras(data.loras);
         state.status.value = data.message;
         ui.showToast(data.message, "success");
@@ -663,6 +687,7 @@ if (state.pcSource) {
       mutableState.sourceOrigin = null;
       mutableState.i2iArTouched = false;
       try { generate.clearReferences(); } catch (e) { /* no refs */ }
+      try { generate.clearImage1Preview(); } catch (e) { /* no preview */ }
       if (state.inputImage) state.inputImage.value = "";
       state.status.value = "Input image: choose a file.";
       return;
@@ -1076,12 +1101,8 @@ if (state.btnCopyCrop) {
 // The model sub-tabs are built from the registry (js/models.js) after /api/config answers, so
 // these are delegated rather than bound to the buttons that happened to exist at load.
 // The model picker is a dropdown (space over eight tabs); picking one loads its defaults.
-const defaultsTabBar = document.getElementById("defaultsModelTabs");
-if (defaultsTabBar) defaultsTabBar.addEventListener("change", defaults.loadDefaultsTab);
-
-state.defaultsMode.addEventListener("change", defaults.loadDefaultsTab);
-if (state.btnSaveDefaults) state.btnSaveDefaults.addEventListener("click", defaults.saveDefaults);
-if (state.btnResetDefaults) state.btnResetDefaults.addEventListener("click", defaults.resetDefaults);
+// Model picker, variants, save and reset live in js/defaults.js (bindDefaultsTab).
+defaults.bindDefaultsTab();
 // Paths moved to the Models tab (js/models.js owns those fields).
 models.bindModelsTab();
 
