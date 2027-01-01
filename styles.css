@@ -1704,6 +1704,14 @@ html[data-theme="photocraft"] .queue-card.running::after {
   gap: 8px;
   margin-top: 6px;
 }
+/* The token the prompt uses for this picture, so the label reads exactly as the prompt does. */
+.upload-preview-label {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--accent, #378ef0);
+  font-weight: 600;
+  flex: 0 0 auto;
+}
 .upload-thumb {
   height: 40px;
   max-width: 72px;

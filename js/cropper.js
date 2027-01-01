@@ -1,9 +1,9 @@
 /* cropper.js — cropper modal functionality (canvas drawing, selection, preview, copy) */
 
-import * as state from "./state-v2.js?v=x81";
-import { mutableState } from "./state-v2.js?v=x81";
-import { showToast } from "./ui.js?v=x81";
-import { parseAspectRatio, formatAR } from "./dimensions.js?v=x81";
+import * as state from "./state-v2.js?v=x82";
+import { mutableState } from "./state-v2.js?v=x82";
+import { showToast } from "./ui.js?v=x82";
+import { parseAspectRatio, formatAR } from "./dimensions.js?v=x82";
 
 export function openCropper() {
   if (!state.outputImage.src) {
