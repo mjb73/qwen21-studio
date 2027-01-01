@@ -1,19 +1,19 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x98";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x98";
-import * as api from "./api.js?v=x98";
-import * as ui from "./ui.js?v=x98";
-import * as generate from "./generate.js?v=x98";
-import { MAX_SEED } from "./constants.js?v=x98";
-import { initQwenTemplates } from "./qwen-templates.js?v=x98";
-import { setOutputMode } from "./animation.js?v=x98";
-import * as cropper from "./cropper.js?v=x98";
-import * as defaults from "./defaults.js?v=x98";
-import * as models from "./models.js?v=x98";
-import * as postprocess from "./postprocess.js?v=x98";
-import { initBridge, sendRender } from "./bridge.js?v=x98";
-import { initAdjustments } from "./adjustments.js?v=x98";
+import * as state from "./state-v2.js?v=x99";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x99";
+import * as api from "./api.js?v=x99";
+import * as ui from "./ui.js?v=x99";
+import * as generate from "./generate.js?v=x99";
+import { MAX_SEED } from "./constants.js?v=x99";
+import { initQwenTemplates } from "./qwen-templates.js?v=x99";
+import { setOutputMode } from "./animation.js?v=x99";
+import * as cropper from "./cropper.js?v=x99";
+import * as defaults from "./defaults.js?v=x99";
+import * as models from "./models.js?v=x99";
+import * as postprocess from "./postprocess.js?v=x99";
+import { initBridge, sendRender } from "./bridge.js?v=x99";
+import { initAdjustments } from "./adjustments.js?v=x99";
 
 /**
  * A finite number from a field, or the fallback.
@@ -869,7 +869,7 @@ window.addEventListener("message", (ev) => {
   const d = ev.data;
   if (ev.source !== window.parent) return;
   if (!d || d.type !== "photocraft-ai-layers" || d.id) return;
-  pcLayers = Array.isArray(d.layers) ? d.layers : [];
+  pcLayers = (Array.isArray(d.layers) ? d.layers : []).slice(0, 3);
   renderPcLayers();
 });
 
@@ -877,7 +877,7 @@ async function refreshPcLayers() {
   if (!EMBEDDED) return;
   const layers = await generate.fetchPhotoCraftLayers();
   if (layers.length || pcLayers.length) {
-    pcLayers = layers;
+    pcLayers = layers.slice(0, 3);
     renderPcLayers();
   }
 }

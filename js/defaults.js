@@ -1,9 +1,9 @@
 /* defaults.js — defaults tab logic (model picker, variants, save/reset) */
 
-import * as state from "./state-v2.js?v=x98";
-import { mutableState } from "./state-v2.js?v=x98";
-import { fetchDefaults, fetchVariants, saveVariant } from "./api.js?v=x98";
-import { showToast, fillSelect } from "./ui.js?v=x98";
+import * as state from "./state-v2.js?v=x99";
+import { mutableState } from "./state-v2.js?v=x99";
+import { fetchDefaults, fetchVariants, saveVariant } from "./api.js?v=x99";
+import { showToast, fillSelect } from "./ui.js?v=x99";
 
 export function getActiveDefaultsModel() {
   const sel = document.getElementById("defaultsModelTabs");
