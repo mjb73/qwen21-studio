@@ -1,11 +1,11 @@
 /* ui.js — helper functions (toast, autoResizeTextarea, bindRange, cursor glow, tab switching, etc.) */
 
-import * as state from "./state-v2.js?v=x97";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x97";
-import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x97";
-import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims, i2iAspectMatchesSource } from "./dimensions.js?v=x97";
-import { updateDimensionVisibility } from "./dimensions.js?v=x97";
-import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x97";
+import * as state from "./state-v2.js?v=x95";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x95";
+import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x95";
+import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims, i2iAspectMatchesSource } from "./dimensions.js?v=x95";
+import { updateDimensionVisibility } from "./dimensions.js?v=x95";
+import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x95";
 
 export { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, updateDimensionVisibility, snapI2IDims, i2iAspectMatchesSource };
 
@@ -598,10 +598,7 @@ export function initSettingsAutosave() {
 
 export function updateInputImageVisibility() {
   const isI2I = state.generationMode.value === "I2I";
-  // Inside the PhotoCraft AI panel the Image 1 row (Choose file + PhotoCraft layer chips) stays
-  // visible in T2I as well: it is the front door, and picking a picture there switches to I2I.
-  const embedded = !!new URLSearchParams(location.search).get("embed");
-  state.inputImageWrap.style.display = (isI2I || embedded) ? "block" : "none";
+  state.inputImageWrap.style.display = isI2I ? "block" : "none";
   if (isI2I) {
     if (!mutableState._savedT2IDims) {
       mutableState._savedT2IDims = { width: state.width.value, height: state.height.value, ar: state.arInput.value, mode: state.dimensionMode.value };
