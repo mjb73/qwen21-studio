@@ -1,16 +1,16 @@
 /* generate.js — job queue logic, polling, generation workflow, image upload handling */
 
-import * as state from "./state-v2.js?v=x64";
-import { mutableState } from "./state-v2.js?v=x64";
-import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x64";
-import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x64";
+import * as state from "./state-v2.js?v=x78";
+import { mutableState } from "./state-v2.js?v=x78";
+import { uploadImage, uploadReference, generateImage, fetchStatus } from "./api.js?v=x78";
+import { MAX_POLL_ATTEMPTS, POLL_INTERVAL_MS } from "./constants.js?v=x78";
 import {
   showToast,
   abbreviateModel
-} from "./ui.js?v=x64";
-import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x64";
-import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x64";
-import * as postprocess from "./postprocess.js?v=x64";
+} from "./ui.js?v=x78";
+import { startGeneratingAnimation, stopGeneratingAnimation, setOutputMode } from "./animation.js?v=x78";
+import { updateDimensionVisibility, updateI2IDimensions } from "./dimensions.js?v=x78";
+import * as postprocess from "./postprocess.js?v=x78";
 
 
 export function renderQueue() {
@@ -26,27 +26,13 @@ export function renderQueue() {
   const t2iJobs = mutableState.jobQueue.filter(j => !j.isStage2);
   const stage2Jobs = mutableState.jobQueue.filter(j => j.isStage2);
 
-  const isChainMode = stage2Jobs.length > 0 || t2iJobs.some(j => j.chainConfig);
   const t2iLabel = state.queueSectionT2I.querySelector(".queue-section-label");
   const stage2Label = state.queueSectionStage2.querySelector(".queue-section-label");
 
   const firstT2IMode = t2iJobs[0]?.snapshot?.generation_mode || "T2I";
   const firstStage2Mode = stage2Jobs[0]?.snapshot?.generation_mode || "I2I";
-  const stage1ModelName = t2iJobs[0]?.snapshot?.unet_name || "";
-  const stage2ModelName = stage2Jobs[0]?.snapshot?.unet_name || "";
-  const shortName = (name) => {
-    if (name.includes("ernie")) return "ernie";
-    if (name.includes("z_image") || name.includes("zturbo")) return "z-image";
-    if (name.includes("anime")) return "z-anime";
-    if (name.includes("krea")) return "krea-2";
-    return name.replace(".safetensors", "");
-  };
-  if (t2iLabel) {
-    t2iLabel.textContent = isChainMode ? `Stage 1 — T2I (${shortName(stage1ModelName)})` : firstT2IMode;
-  }
-  if (stage2Label) {
-    stage2Label.textContent = isChainMode ? `Stage 2 — I2I (${shortName(stage2ModelName)})` : firstStage2Mode;
-  }
+  if (t2iLabel) t2iLabel.textContent = firstT2IMode;
+  if (stage2Label) stage2Label.textContent = firstStage2Mode;
 
   state.queueSectionT2I.classList.toggle("hidden", t2iJobs.length === 0);
   state.queueSectionStage2.classList.toggle("hidden", stage2Jobs.length === 0);
@@ -91,11 +77,6 @@ export function renderQueue() {
 }
 
 export function removeJob(id) {
-  const removed = mutableState.jobQueue.find(j => j.id === id);
-  if (removed && removed.chainConfig) {
-    mutableState.activeT2ICount--;
-    if (mutableState.activeT2ICount <= 0) flushDeferredStage2();
-  }
   mutableState.jobQueue = mutableState.jobQueue.filter(j => j.id !== id);
   renderQueue();
   if (!mutableState.isProcessing && mutableState.jobQueue.length > 0) {
@@ -204,144 +185,6 @@ export function setGenerateStatus(msg) {
   }
 }
 
-export async function deferStage2(job, imageUrl) {
-  console.log("[CHAIN] deferStage2 starting for job", job.id, "imageUrl:", imageUrl);
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
-  try {
-    const resp = await fetch(imageUrl, { signal: controller.signal });
-    clearTimeout(timeoutId);
-    console.log("[CHAIN] fetch image status:", resp.status);
-    if (!resp.ok) throw new Error(`Fetch failed: ${resp.status}`);
-    const blob = await resp.blob();
-    const formData = new FormData();
-    formData.append("file", new File([blob], "chain_output.png", { type: blob.type }));
-    const uploadData = await uploadImage(formData);
-    console.log("[CHAIN] uploadImage response:", uploadData.status, uploadData.filename);
-
-    if (uploadData.status === "ok") {
-      mutableState.deferredStage2.push({
-        snapshot: { ...job.snapshot, chainConfig: job.chainConfig },
-        input_image_filename: uploadData.filename,
-        chainDefaults: mutableState.chainDefaults,
-        chainDefaultsDirection: mutableState.chainDefaultsDirection,
-      });
-      console.log("[CHAIN] Stage 2 deferred for job", job.id, "deferred count:", mutableState.deferredStage2.length);
-      return true;
-    } else {
-      throw new Error(uploadData.message || "Upload error");
-    }
-  } catch (err) {
-    clearTimeout(timeoutId);
-    console.error("[CHAIN] Stage 2 defer failed:", err);
-    showToast("Stage 2 defer failed: " + err.message, "error");
-    throw err;
-  }
-}
-
-export function flushDeferredStage2() {
-  console.log("[CHAIN] flushDeferredStage2 called, deferred count:", mutableState.deferredStage2.length, "isProcessing:", mutableState.isProcessing);
-  if (mutableState.deferredStage2.length === 0) {
-    console.log("[CHAIN] deferredStage2 empty, nothing to flush");
-    return;
-  }
-  const count = mutableState.deferredStage2.length;
-  for (const item of mutableState.deferredStage2) {
-    const reversed = item.snapshot.chainConfig?.stage2?.reversed;
-    const ernieToKrea2 = item.snapshot.chainConfig?.stage2?.ernieToKrea2;
-    const krea2ToErnie = item.snapshot.chainConfig?.stage2?.krea2ToErnie;
-    const ernieUpscale = item.snapshot.chainConfig?.stage2?.ernieUpscale;
-    console.log("[CHAIN] creating stage2 job, reversed:", reversed, "ernieToKrea2:", ernieToKrea2, "krea2ToErnie:", krea2ToErnie, "ernieUpscale:", ernieUpscale, "chainConfig:", item.snapshot.chainConfig);
-    // Resolve stage2 config: use live panel values > defaults > fallback
-    const captured = item.snapshot.chainConfig?.stage2;
-    console.log("[CHAIN] captured stage2 live values:", captured);
-    let stage2Config = captured?._effectiveStage2;
-    if (!stage2Config) {
-      // Phase 2 is always I2I. Pull from cd.stage2 regardless of direction.
-      const cd = item.chainDefaults || {};
-      stage2Config = cd.stage2 || {};
-    }
-    const stage2Snapshot = {
-      ...item.snapshot,
-      positive_prompt: item.snapshot.positive_prompt,
-      generation_mode: "I2I",
-      input_image_filename: item.input_image_filename,
-      // Stage 2 renders from stage 1's own pixels; the original references belong to the first pass
-      // (and stage 2 may well be a non-2.1 model, which has no image slots at all).
-      reference_images: [],
-      // Use captured live panel values first (user may have tweaked), then config, then fallback from presets
-      denoise: captured?.denoise ?? stage2Config.denoise ?? 0.5,
-      sampler: captured?.sampler || stage2Config.sampler || "euler",
-      scheduler: captured?.scheduler || stage2Config.scheduler || "simple",
-      steps: captured?.steps ?? stage2Config.steps ?? 8,
-      cfg: captured?.cfg ?? stage2Config.cfg ?? 1.0,
-      dimension_mode: "Direct",
-      upscale: captured?.upscale ?? stage2Config.upscale ?? 1.0,
-      lora1_name: captured?.lora1_name || stage2Config.lora1_name || "none",
-      lora1_strength: captured?.lora1_strength ?? stage2Config.lora1_strength ?? 0.0,
-      lora2_name: captured?.lora2_name || stage2Config.lora2_name || "none",
-      lora2_strength: captured?.lora2_strength ?? stage2Config.lora2_strength ?? 0.0,
-    };
-    // The server handles upscale internally via ImageScaleBy — don't double-apply it here.
-    if (ernieToKrea2) {
-      // Ernie -> Krea2: Stage 2 is Krea-2 (I2I)
-      stage2Snapshot.unet_name = "krea2_turbo_fp8_scaled.safetensors";
-      stage2Snapshot.clip_name = "qwen3vl_4b_fp8_scaled.safetensors";
-      stage2Snapshot.clip_type = "krea2";
-      stage2Snapshot.vae_name = "qwen_image_vae.safetensors";
-      // Krea-2 typically has no LoRAs in the preset
-      stage2Snapshot.lora1_name = captured?.lora1_name || stage2Config.lora1_name || "none";
-      stage2Snapshot.lora1_strength = captured?.lora1_strength !== undefined ? captured.lora1_strength : (stage2Config.lora1_strength !== undefined ? stage2Config.lora1_strength : 0.0);
-      stage2Snapshot.lora2_name = captured?.lora2_name || stage2Config.lora2_name || "none";
-      stage2Snapshot.lora2_strength = captured?.lora2_strength !== undefined ? captured.lora2_strength : (stage2Config.lora2_strength !== undefined ? stage2Config.lora2_strength : 0.0);
-    } else if (reversed) {
-      // Reversed: Stage 2 is z-image turbo (I2I)
-      stage2Snapshot.unet_name = "z_image_turbo_bf16.safetensors";
-      stage2Snapshot.clip_name = "qwen_3_4b.safetensors";
-      stage2Snapshot.clip_type = "lumina2";
-      stage2Snapshot.vae_name = "Turbo_z_ae.safetensors";
-      // Use captured live panel values, then config defaults, then hardcoded fallback
-      stage2Snapshot.lora1_name = captured?.lora1_name || stage2Config.lora1_name || "zturbo/char/K@te_20260211104109.safetensors";
-      stage2Snapshot.lora1_strength = captured?.lora1_strength !== undefined ? captured.lora1_strength : (stage2Config.lora1_strength !== undefined ? stage2Config.lora1_strength : 0.6);
-      stage2Snapshot.lora2_name = captured?.lora2_name || stage2Config.lora2_name || "zturbo/style/JabZ - ZIT .safetensors";
-      stage2Snapshot.lora2_strength = captured?.lora2_strength !== undefined ? captured.lora2_strength : (stage2Config.lora2_strength !== undefined ? stage2Config.lora2_strength : 0.35);
-    } else {
-      // Forward, Krea2->Ernie, or Ernie->Ernie upscale: Stage 2 is Ernie (I2I)
-      stage2Snapshot.unet_name = "ernie-image-turbo.safetensors";
-      stage2Snapshot.clip_name = "ministral-3-3b.safetensors";
-      stage2Snapshot.clip_type = "flux2";
-      stage2Snapshot.vae_name = "flux2-vae.safetensors";
-      stage2Snapshot.lora1_name = captured?.lora1_name || stage2Config.lora1_name || "ernie/ernie-anime-v1.safetensors";
-      stage2Snapshot.lora1_strength = captured?.lora1_strength !== undefined ? captured.lora1_strength : (stage2Config.lora1_strength !== undefined ? stage2Config.lora1_strength : 0.35);
-      stage2Snapshot.lora2_name = captured?.lora2_name || stage2Config.lora2_name || "none";
-      stage2Snapshot.lora2_strength = captured?.lora2_strength !== undefined ? captured.lora2_strength : (stage2Config.lora2_strength !== undefined ? stage2Config.lora2_strength : 0.0);
-    }
-    delete stage2Snapshot.chainConfig;
-    const stage2Job = {
-      id: mutableState.nextJobId++,
-      status: "waiting",
-      snapshot: stage2Snapshot,
-      timestamp: Date.now(),
-      isStage2: true,
-    };
-    mutableState.jobQueue.push(stage2Job);
-    console.log("[CHAIN] pushed stage2 job", stage2Job.id, "queue len:", mutableState.jobQueue.length);
-  }
-  mutableState.deferredStage2 = [];
-  renderQueue();
-  showToast(`Queued ${count} Stage 2 job(s)`, "success");
-  console.log("[CHAIN] flush complete, isProcessing:", mutableState.isProcessing);
-  if (!mutableState.isProcessing) processQueue();
-}
-
-function releaseChainSlot(jobId) {
-  const job = mutableState.jobQueue.find(j => j.id === jobId);
-  if (job && job.chainConfig) {
-    mutableState.activeT2ICount = Math.max(0, mutableState.activeT2ICount - 1);
-    if (mutableState.activeT2ICount <= 0) flushDeferredStage2();
-  }
-}
-
 export function startPolling(jobId, prompt_id) {
   let attempts = 0;
   const maxAttempts = MAX_POLL_ATTEMPTS;
@@ -354,7 +197,6 @@ export function startPolling(jobId, prompt_id) {
       clearInterval(mutableState.pollInterval);
       state.status.value = "Generation timed out";
       showToast("Generation timed out", "error");
-      releaseChainSlot(jobId);
       finishJob(jobId, "error");
       return;
     }
@@ -363,46 +205,19 @@ export function startPolling(jobId, prompt_id) {
       .then(async data => {
         if (data.state === "done") {
           clearInterval(mutableState.pollInterval);
-          const job = mutableState.jobQueue.find(j => j.id === jobId);
-          console.log("[CHAIN] Stage 1 done, job found:", !!job, "chainConfig:", !!job?.chainConfig);
-          if (job && job.chainConfig) {
-            state.status.value = "Stage 1 complete — preparing stage 2...";
-            deferStage2(job, data.image_url)
-              .then(() => {
-                console.log("[CHAIN] deferStage2 complete, activeT2ICount:", mutableState.activeT2ICount);
-                mutableState.activeT2ICount--;
-                if (mutableState.activeT2ICount <= 0) flushDeferredStage2();
-                setOutputMode('stage1');
-                if (state.stage1OutputImage) state.stage1OutputImage.src = data.image_url;
-                state.status.value = data.status_msg || `Success: ${data.filename}`;
-                showToast("Stage 1 complete — starting stage 2...", "success");
-                // Tell the assistant which card produced this render.
-                window.__ernieReportRender?.({
-                  filename: data.filename, url: data.image_url, stage: 1,
-                });
-                finishJob(jobId, "done");
-              })
-              .catch(() => {
-                state.status.value = "Stage 2 preparation failed";
-                releaseChainSlot(jobId);
-                finishJob(jobId, "error");
-              });
-          } else {
-            setOutputMode('final');
-            // No Output tab any more: the picture is announced to PhotoCraft AI and opened there, so
-            // there is no in-engine <img> to point at (the element is gone).
-            if (state.outputImage) state.outputImage.src = data.image_url;
-            postprocess.onImageSet();
-            state.status.value = data.status_msg || `Success: ${data.filename}`;
-            showToast("Image generated!", "success");
-            window.__ernieReportRender?.({
-              filename: data.filename, url: data.image_url, stage: 2,
-            });
-            finishJob(jobId, "done");
-          }
+          setOutputMode('final');
+          // No Output tab any more: the picture is announced to PhotoCraft AI and opened there, so
+          // there is no in-engine <img> to point at (the element is gone).
+          if (state.outputImage) state.outputImage.src = data.image_url;
+          postprocess.onImageSet();
+          state.status.value = data.status_msg || `Success: ${data.filename}`;
+          showToast("Image generated!", "success");
+          window.__ernieReportRender?.({
+            filename: data.filename, url: data.image_url, stage: 2,
+          });
+          finishJob(jobId, "done");
         } else if (data.state === "error") {
           clearInterval(mutableState.pollInterval);
-          releaseChainSlot(jobId);
           state.status.value = "Error: " + (data.message || "Unknown error");
           showToast(data.message || "Generation error", "error");
           finishJob(jobId, "error");
@@ -429,7 +244,6 @@ export function startPolling(jobId, prompt_id) {
 }
 
 export function finishJob(jobId, finalStatus) {
-  console.log("[CHAIN] finishJob called", jobId, finalStatus, "queue:", mutableState.jobQueue.map(j => ({ id: j.id, status: j.status, isStage2: j.isStage2 })));
   const job = mutableState.jobQueue.find(j => j.id === jobId);
   if (job) job.status = finalStatus;
   renderQueue();
@@ -449,7 +263,6 @@ export function finishJob(jobId, finalStatus) {
         if (handled) return;
         handled = true;
         mutableState.jobQueue = mutableState.jobQueue.filter(j => j.id !== jobId);
-        console.log("[CHAIN] finishJob cleanup removed job", jobId, "queue now:", mutableState.jobQueue.map(j => ({ id: j.id, status: j.status, isStage2: j.isStage2 })));
         renderQueue();
         mutableState.isProcessing = false;
         processQueue();
@@ -459,7 +272,6 @@ export function finishJob(jobId, finalStatus) {
       setTimeout(cleanup, 600);
     } else {
       mutableState.jobQueue = mutableState.jobQueue.filter(j => j.id !== jobId);
-      console.log("[CHAIN] finishJob (no card) removed job", jobId, "queue now:", mutableState.jobQueue.map(j => ({ id: j.id, status: j.status, isStage2: j.isStage2 })));
       renderQueue();
       mutableState.isProcessing = false;
       processQueue();

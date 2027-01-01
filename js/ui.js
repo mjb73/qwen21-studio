@@ -1,11 +1,11 @@
 /* ui.js — helper functions (toast, autoResizeTextarea, bindRange, cursor glow, tab switching, etc.) */
 
-import * as state from "./state-v2.js?v=x64";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x64";
-import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x64";
-import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims, i2iAspectMatchesSource } from "./dimensions.js?v=x64";
-import { updateDimensionVisibility } from "./dimensions.js?v=x64";
-import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x64";
+import * as state from "./state-v2.js?v=x78";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x78";
+import { fetchModels, saveSettings, fetchDefaults } from "./api.js?v=x78";
+import { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, snapI2IDims, i2iAspectMatchesSource } from "./dimensions.js?v=x78";
+import { updateDimensionVisibility } from "./dimensions.js?v=x78";
+import { DEFAULT_MP, QWEN21_NATIVE_MP } from "./constants.js?v=x78";
 
 export { parseAspectRatio, calcDimensions, formatAR, updateI2IDimensions, recalcDimensions, updateDimensionVisibility, snapI2IDims, i2iAspectMatchesSource };
 
@@ -56,8 +56,9 @@ export function fillModelSelect(sel, info, fallbackNames) {
     inGroup.forEach(m => {
       const opt = document.createElement("option");
       opt.value = m.name;
-      opt.textContent = m.name.replace(/\.(gguf|safetensors)$/, "")
+      opt.textContent = (m.label || m.name.replace(/\.(gguf|safetensors)$/, ""))
         + (m.size_gb ? `  (${m.size_gb} GB)` : "");
+      opt.title = m.name;
       og.appendChild(opt);
     });
     sel.appendChild(og);
@@ -266,15 +267,6 @@ export function populateDefaultsSelects(data) {
   if (state.defaultsClipName) fillSelect(state.defaultsClipName, data.clip_models);
   if (state.defaultsClipType) fillSelect(state.defaultsClipType, data.clip_types);
   if (state.defaultsVaeName) fillSelect(state.defaultsVaeName, data.vae_models);
-  if (state.chainStage1Sampler) fillSelect(state.chainStage1Sampler, data.samplers);
-  if (state.chainStage1Scheduler) fillSelect(state.chainStage1Scheduler, data.schedulers);
-  if (state.chainStage2Sampler) fillSelect(state.chainStage2Sampler, data.samplers);
-  if (state.chainStage2Scheduler) fillSelect(state.chainStage2Scheduler, data.schedulers);
-  // Prompt tab Phase 1/Phase 2 selects
-  if (state.chainPromptP1Sampler) fillSelect(state.chainPromptP1Sampler, data.samplers);
-  if (state.chainPromptP1Scheduler) fillSelect(state.chainPromptP1Scheduler, data.schedulers);
-  if (state.chainPromptP2Sampler) fillSelect(state.chainPromptP2Sampler, data.samplers);
-  if (state.chainPromptP2Scheduler) fillSelect(state.chainPromptP2Scheduler, data.schedulers);
 }
 
 export function populatePromptSelects(data) {
@@ -291,138 +283,10 @@ export function populatePromptSelects(data) {
  * @param {string} mode  — "t2i" or "i2i"
  */
 export function applyPromptDefaultsForMode(mode) {
-  const isChain = mode === "T2I -> I2I" || mode === "T2I -> I2I (Reversed)" || mode === "T2I -> I2I (Ernie->Krea2)" || mode === "T2I -> I2I (Krea2->Ernie)" || mode === "T2I -> I2I (Ernie->Ernie)";
-
-  if (!isChain) {
-    // T2I/I2I: fall back to per-model defaults
-    const unet = state.unetName.value;
-    const modeKey = mode === "I2I" ? "i2i" : "t2i";
-    applyPromptDefaultsFromModel(unet, modeKey);
-    return;
-  }
-
-  // Chain mode: populate from chain Stage 1 defaults AND populate Phase 1 / Phase 2 panels
-  // Fetch the correct direction's chain defaults from the server so stage1 always
-  // contains Phase 1's model params and stage2 contains Phase 2's model params.
-  const reversed = mode === "T2I -> I2I (Reversed)";
-  const ernieToKrea2 = mode === "T2I -> I2I (Ernie->Krea2)";
-  const krea2ToErnie = mode === "T2I -> I2I (Krea2->Ernie)";
-  const ernieUpscale = mode === "T2I -> I2I (Ernie->Ernie)";
-  const direction = ernieUpscale ? "ernie_upscale" : (krea2ToErnie ? "krea2_to_ernie" : (ernieToKrea2 ? "ernie_to_krea2" : (reversed ? "reversed" : "forward")));
-
-  fetchDefaults({ action: "load", direction })
-    .then(data => {
-      if (data.status === "ok" && data.chain) {
-        mutableState.chainDefaults = data.chain;
-        mutableState.chainDefaultsDirection = direction;
-      }
-      _populateChainPanels(reversed, mutableState.chainDefaults);
-    })
-    .catch(() => _populateChainPanels(reversed, null));
-}
-
-/**
- * Fill the Phase 1 and Phase 2 panels on the Prompt tab from chain defaults.
- * Falls back to server-side presets (loaded via mutableState.chainDefaults)
- * for any property the user hasn't overridden.
- */
-function _populateChainPanels(reversed, cd) {
-  const ernieToKrea2 = mutableState.chainDefaultsDirection === "ernie_to_krea2";
-  const krea2ToErnie = mutableState.chainDefaultsDirection === "krea2_to_ernie";
-  const ernieUpscale = mutableState.chainDefaultsDirection === "ernie_upscale";
-  const stage1 = (cd?.stage1) || {};
-  const stage2 = (cd?.stage2) || {};
-
-  // Determine default models and LoRAs based on direction
-  let p1DefaultModel, p2DefaultModel, p1DefaultLora1, p1DefaultLora2, p2DefaultLora1, p2DefaultLora2;
-  if (ernieUpscale) {
-    p1DefaultModel = "ernie-image-turbo.safetensors";
-    p2DefaultModel = "ernie-image-turbo.safetensors";
-    p1DefaultLora1 = "ernie/ernie-anime-v1.safetensors";
-    p1DefaultLora2 = "none";
-    p2DefaultLora1 = "ernie/ernie-anime-v1.safetensors";
-    p2DefaultLora2 = "none";
-  } else if (krea2ToErnie) {
-    p1DefaultModel = "krea2_turbo_fp8_scaled.safetensors";
-    p2DefaultModel = "ernie-image-turbo.safetensors";
-    p1DefaultLora1 = "none";
-    p1DefaultLora2 = "none";
-    p2DefaultLora1 = "ernie/ernie-anime-v1.safetensors";
-    p2DefaultLora2 = "none";
-  } else if (ernieToKrea2) {
-    p1DefaultModel = "ernie-image-turbo.safetensors";
-    p2DefaultModel = "krea2_turbo_fp8_scaled.safetensors";
-    p1DefaultLora1 = "ernie/ernie-anime-v1.safetensors";
-    p1DefaultLora2 = "none";
-    p2DefaultLora1 = "none";
-    p2DefaultLora2 = "none";
-  } else if (reversed) {
-    p1DefaultModel = "ernie-image-turbo.safetensors";
-    p2DefaultModel = "z_image_turbo_bf16.safetensors";
-    p1DefaultLora1 = "ernie/ernie-anime-v1.safetensors";
-    p1DefaultLora2 = "none";
-    p2DefaultLora1 = "zturbo/char/K@te_20260211104109.safetensors";
-    p2DefaultLora2 = "zturbo/style/JabZ - ZIT .safetensors";
-  } else {
-    p1DefaultModel = "z_image_turbo_bf16.safetensors";
-    p2DefaultModel = "ernie-image-turbo.safetensors";
-    p1DefaultLora1 = "zturbo/char/K@te_20260211104109.safetensors";
-    p1DefaultLora2 = "zturbo/style/JabZ - ZIT .safetensors";
-    p2DefaultLora1 = "ernie/ernie-anime-v1.safetensors";
-    p2DefaultLora2 = "none";
-  }
-
-  // Fill Phase 1 panel
-  if (state.chainPromptP1Model) state.chainPromptP1Model.value = stage1.unet_name || p1DefaultModel;
-  if (state.chainPromptP1Sampler) state.chainPromptP1Sampler.value = stage1.sampler || "euler";
-  if (state.chainPromptP1Scheduler) state.chainPromptP1Scheduler.value = stage1.scheduler || "simple";
-  if (state.chainPromptP1Steps) { state.chainPromptP1Steps.value = stage1.steps || 8; state.chainPromptP1StepsVal.textContent = state.chainPromptP1Steps.value; }
-  if (state.chainPromptP1CFG) { state.chainPromptP1CFG.value = stage1.cfg !== undefined ? stage1.cfg : 1.0; state.chainPromptP1CFGVal.textContent = state.chainPromptP1CFG.value; }
-  if (state.chainPromptP1Denoise) { state.chainPromptP1Denoise.value = stage1.denoise !== undefined ? stage1.denoise : 1.0; state.chainPromptP1DenoiseVal.textContent = state.chainPromptP1Denoise.value; }
-  if (state.chainPromptP1MP) state.chainPromptP1MP.value = stage1.mp !== undefined ? stage1.mp : DEFAULT_MP;
-  if (state.chainPromptP1AR) state.chainPromptP1AR.value = stage1.ar || "9:16";
-
-  const p1Loras = (ernieUpscale
-    ? (getModelData("ernie-image-turbo.safetensors", "i2i") || mutableState.modelUserSettings["ernie-image-turbo.safetensors"])
-    : (krea2ToErnie
-    ? mutableState.modelUserSettings["krea2_turbo_fp8_scaled.safetensors"]
-    : (ernieToKrea2
-    ? mutableState.modelUserSettings["ernie-image-turbo.safetensors"]
-    : (reversed ? mutableState.modelUserSettings["ernie-image-turbo.safetensors"] : mutableState.modelUserSettings["z_image_turbo_bf16.safetensors"]))))?.loras || ["none"];
-  if (state.chainPromptP1Lora1Name) fillSelect(state.chainPromptP1Lora1Name, p1Loras);
-  if (state.chainPromptP1Lora2Name) fillSelect(state.chainPromptP1Lora2Name, p1Loras);
-  if (state.chainPromptP1Lora1Name) state.chainPromptP1Lora1Name.value = (stage1.lora1_name !== undefined && p1Loras.includes(stage1.lora1_name)) ? stage1.lora1_name : p1DefaultLora1;
-  if (state.chainPromptP1Lora1Strength) { state.chainPromptP1Lora1Strength.value = stage1.lora1_strength !== undefined ? stage1.lora1_strength : (ernieUpscale ? 0.35 : (krea2ToErnie ? 0.0 : (ernieToKrea2 ? 0.35 : (reversed ? 0.35 : 0.6)))); state.chainPromptP1Lora1StrengthVal.textContent = state.chainPromptP1Lora1Strength.value; }
-  if (state.chainPromptP1Lora2Name) state.chainPromptP1Lora2Name.value = (stage1.lora2_name !== undefined && p1Loras.includes(stage1.lora2_name)) ? stage1.lora2_name : p1DefaultLora2;
-  if (state.chainPromptP1Lora2Strength) { state.chainPromptP1Lora2Strength.value = stage1.lora2_strength !== undefined ? stage1.lora2_strength : (krea2ToErnie ? 0.0 : (ernieToKrea2 ? 0.0 : (reversed ? 0.0 : 0.35))); state.chainPromptP1Lora2StrengthVal.textContent = state.chainPromptP1Lora2Strength.value; }
-
-  // Fill Phase 2 panel
-  if (state.chainPromptP2Model) state.chainPromptP2Model.value = stage2.unet_name || p2DefaultModel;
-  if (state.chainPromptP2Sampler) state.chainPromptP2Sampler.value = stage2.sampler || "euler";
-  if (state.chainPromptP2Scheduler) state.chainPromptP2Scheduler.value = stage2.scheduler || "simple";
-  if (state.chainPromptP2Steps) { state.chainPromptP2Steps.value = stage2.steps || 8; state.chainPromptP2StepsVal.textContent = state.chainPromptP2Steps.value; }
-  if (state.chainPromptP2CFG) { state.chainPromptP2CFG.value = stage2.cfg !== undefined ? stage2.cfg : 1.0; state.chainPromptP2CFGVal.textContent = state.chainPromptP2CFG.value; }
-  if (state.chainPromptP2Denoise) { state.chainPromptP2Denoise.value = stage2.denoise !== undefined ? stage2.denoise : 0.5; state.chainPromptP2DenoiseVal.textContent = state.chainPromptP2Denoise.value; }
-  const p1MP = parseFloat(state.chainPromptP1MP?.value) || stage1.mp || 1.54;
-  const p2Upscale = stage2.upscale !== undefined ? stage2.upscale : 1.0;
-  if (state.chainPromptP2TargetMP) state.chainPromptP2TargetMP.value = (p1MP * p2Upscale * p2Upscale).toFixed(2);
-
-  const p2Loras = (ernieUpscale
-    ? mutableState.modelUserSettings["ernie-image-turbo.safetensors"]
-    : (krea2ToErnie
-    ? mutableState.modelUserSettings["ernie-image-turbo.safetensors"]
-    : (ernieToKrea2
-    ? mutableState.modelUserSettings["krea2_turbo_fp8_scaled.safetensors"]
-    : (reversed ? mutableState.modelUserSettings["z_image_turbo_bf16.safetensors"] : mutableState.modelUserSettings["ernie-image-turbo.safetensors"]))))?.loras || ["none"];
-  if (state.chainPromptP2Lora1Name) fillSelect(state.chainPromptP2Lora1Name, p2Loras);
-  if (state.chainPromptP2Lora2Name) fillSelect(state.chainPromptP2Lora2Name, p2Loras);
-  if (state.chainPromptP2Lora1Name) state.chainPromptP2Lora1Name.value = (stage2.lora1_name !== undefined && p2Loras.includes(stage2.lora1_name)) ? stage2.lora1_name : p2DefaultLora1;
-  if (state.chainPromptP2Lora1Strength) { state.chainPromptP2Lora1Strength.value = stage2.lora1_strength !== undefined ? stage2.lora1_strength : (ernieUpscale ? 0.35 : (krea2ToErnie ? 0.35 : (ernieToKrea2 ? 0.0 : (reversed ? 0.6 : 0.35)))); state.chainPromptP2Lora1StrengthVal.textContent = state.chainPromptP2Lora1Strength.value; }
-  if (state.chainPromptP2Lora2Name) state.chainPromptP2Lora2Name.value = (stage2.lora2_name !== undefined && p2Loras.includes(stage2.lora2_name)) ? stage2.lora2_name : p2DefaultLora2;
-  if (state.chainPromptP2Lora2Strength) { state.chainPromptP2Lora2Strength.value = stage2.lora2_strength !== undefined ? stage2.lora2_strength : (krea2ToErnie ? 0.0 : (ernieToKrea2 ? 0.0 : (reversed ? 0.35 : 0.0))); state.chainPromptP2Lora2StrengthVal.textContent = state.chainPromptP2Lora2Strength.value; }
-
-  // Update title with Phase 1 model
-  updateTitle(stage1.unet_name || p1DefaultModel);
+  // T2I/I2I: fill from per-model defaults
+  const unet = state.unetName.value;
+  const modeKey = mode === "I2I" ? "i2i" : "t2i";
+  applyPromptDefaultsFromModel(unet, modeKey);
 }
 
 export function applyPromptDefaultsFromModel(unet, mode) {
@@ -485,26 +349,17 @@ export function updatePromptFieldVisibility() {
   const mode = state.generationMode.value;
   const isT2I = mode === "T2I";
   const isI2I = mode === "I2I";
-  const isChain = mode === "T2I -> I2I" || mode === "T2I -> I2I (Reversed)" || mode === "T2I -> I2I (Ernie->Krea2)" || mode === "T2I -> I2I (Krea2->Ernie)" || mode === "T2I -> I2I (Ernie->Ernie)";
 
   // Helper: show/hide with null guard
   const setDisplay = (el, show) => { if (el) el.style.display = show ? "" : "none"; };
 
-  // Toggle single vs chain controls
-  if (state.promptSingleControls) state.promptSingleControls.style.display = isChain ? "none" : "block";
-  if (state.promptChainControls) {
-    state.promptChainControls.style.display = isChain ? "" : "none";
-    if (isChain) state.promptChainControls.classList.remove("hidden");
-    else state.promptChainControls.classList.add("hidden");
-  }
-
-  // Model selector — hidden in chains because model is fixed by direction
-  setDisplay(state.modelSelectWrap, !isChain);
+  if (state.promptSingleControls) state.promptSingleControls.style.display = "block";
+  setDisplay(state.modelSelectWrap, true);
 
   // Input Image — I2I only
   setDisplay(state.inputImageWrap, isI2I);
 
-  // MP + AR row + Computed Dims — single modes only (Phase 1 panel has its own in chain mode)
+  // MP + AR row + Computed Dims
   if (isT2I) {
     state.mpArRow.style.display = "flex";
     state.calcDisplayWrap.style.display = "block";
@@ -523,24 +378,14 @@ export function updatePromptFieldVisibility() {
       state.mpArRow.style.display = "none";
       state.calcDisplayWrap.style.display = "none";
     }
-  } else {
-    // Chain mode — hide shared row (Phase 1 panel has its own)
-    state.mpArRow.style.display = "none";
-    state.calcDisplayWrap.style.display = "none";
   }
 
-  // Sampling — visible in single modes (hidden in chain, shown in Phase panels instead)
-  setDisplay(state.promptSamplingRow, !isChain);
-
-  // Steps + CFG + Denoise — visible in single modes
-  setDisplay(state.promptParamsRow, !isChain);
-
-  // Seed — visible in single modes
-  setDisplay(state.promptSeedWrap, !isChain);
-
-  // LoRA rows — visible in single modes
-  setDisplay(state.promptLora1Row, !isChain);
-  setDisplay(state.promptLora2Row, !isChain);
+  // Sampling, steps, seed and LoRA rows are always part of the single-image flow
+  setDisplay(state.promptSamplingRow, true);
+  setDisplay(state.promptParamsRow, true);
+  setDisplay(state.promptSeedWrap, true);
+  setDisplay(state.promptLora1Row, true);
+  setDisplay(state.promptLora2Row, true);
 }
 
 export function applyPreset(unet) {
@@ -746,28 +591,6 @@ export function updateInputImageVisibility() {
 
 export function resetPromptTabToDefaults() {
   const mode = state.generationMode.value;
-  const isChain = mode === "T2I -> I2I" || mode === "T2I -> I2I (Reversed)" || mode === "T2I -> I2I (Ernie->Krea2)" || mode === "T2I -> I2I (Krea2->Ernie)" || mode === "T2I -> I2I (Ernie->Ernie)";
-
-  if (isChain) {
-    const reversed = mode === "T2I -> I2I (Reversed)";
-    const ernieToKrea2 = mode === "T2I -> I2I (Ernie->Krea2)";
-    const krea2ToErnie = mode === "T2I -> I2I (Krea2->Ernie)";
-    const ernieUpscale = mode === "T2I -> I2I (Ernie->Ernie)";
-    const direction = ernieUpscale ? "ernie_upscale" : (krea2ToErnie ? "krea2_to_ernie" : (ernieToKrea2 ? "ernie_to_krea2" : (reversed ? "reversed" : "forward")));
-    return fetchDefaults({ action: "load", direction })
-      .then(data => {
-        if (data.status !== "ok" || !data.chain) {
-          showToast("Could not load chain defaults", "error");
-          return;
-        }
-        mutableState.chainDefaults = data.chain;
-        mutableState.chainDefaultsDirection = direction;
-        applyPromptDefaultsForMode(mode);
-        showToast("Reset to chain defaults", "success");
-      })
-      .catch(() => showToast("Failed to reset chain defaults", "error"));
-  }
-
   const unet = state.unetName.value;
   const modeKey = mode === "I2I" ? "i2i" : "t2i";
   return fetchDefaults({ action: "load", unet_name: unet, mode: modeKey })
@@ -823,7 +646,8 @@ export function resetPromptTabToDefaults() {
 
 export function switchTab(tab) {
   state.tabBtns.forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-  state.tabPanels.forEach(p => p.classList.toggle("active", p.id === tab + "Panel"));
+  state.tabPanels.forEach(p => p.classList.toggle("active",
+    p.id === tab + "Panel" || (tab === "models" && p.id === "modelsListPanel")));
 }
 
 export function moveCursorGlow(x, y) {

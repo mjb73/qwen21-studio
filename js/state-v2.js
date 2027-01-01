@@ -29,12 +29,8 @@ export const mutableState = {
   jobQueue: [],
   isProcessing: false,
   nextJobId: 1,
-  activeT2ICount: 0,
-  deferredStage2: [],
 
   modelUserSettings: {},
-  chainDefaults: null,
-  chainDefaultsDirection: null,
 
   _savedT2IDims: null,
   _detectorImg: null,
@@ -140,49 +136,10 @@ export const btnRefreshModels = document.getElementById("btnRefreshModels");
 export const btnOpenOutput = document.getElementById("btnOpenOutput");
 export const btnResetPrompt = document.getElementById("btnResetPrompt");
 
-export const defaultsModelTabs = document.querySelectorAll("#defaultsModelTabs .sub-tab-btn");
+export const defaultsModelTabs = document.getElementById("defaultsModelTabs");
 export const defaultsMode = document.getElementById("defaultsMode");
 export const defaultsModeRow = document.getElementById("defaultsModeRow");
-export const defaultsChainRow = document.getElementById("defaultsChainRow");
-export const chainColumns = document.getElementById("chainColumns");
-export const chainUpscale = document.getElementById("chainUpscale");
-export const chainUpscaleVal = readoutSink;
-export const chainStage1MP = document.getElementById("chainStage1MP");
-export const chainStage1AR = document.getElementById("chainStage1AR");
 export const defaultsModelSections = document.getElementById("defaultsModelSections");
-export const chainDirection = document.getElementById("chainDirection");
-export const chainStage1Model = document.getElementById("chainStage1Model");
-export const chainStage2Model = document.getElementById("chainStage2Model");
-export const chainStage1Denoise = document.getElementById("chainStage1Denoise");
-export const chainStage1DenoiseVal = readoutSink;
-export const chainStage2Denoise = document.getElementById("chainStage2Denoise");
-export const chainStage2DenoiseVal = readoutSink;
-export const chainStage1Lora1Name = document.getElementById("chainStage1Lora1Name");
-export const chainStage1Lora1Strength = document.getElementById("chainStage1Lora1Strength");
-export const chainStage1Lora1StrengthVal = readoutSink;
-export const chainStage1Lora2Name = document.getElementById("chainStage1Lora2Name");
-export const chainStage1Lora2Strength = document.getElementById("chainStage1Lora2Strength");
-export const chainStage1Lora2StrengthVal = readoutSink;
-export const chainStage2Lora1Name = document.getElementById("chainStage2Lora1Name");
-export const chainStage2Lora1Strength = document.getElementById("chainStage2Lora1Strength");
-export const chainStage2Lora1StrengthVal = readoutSink;
-export const chainStage2Lora2Name = document.getElementById("chainStage2Lora2Name");
-export const chainStage2Lora2Strength = document.getElementById("chainStage2Lora2Strength");
-export const chainStage2Lora2StrengthVal = readoutSink;
-export const chainStage1Sampler = document.getElementById("chainStage1Sampler");
-export const chainStage1Scheduler = document.getElementById("chainStage1Scheduler");
-export const chainStage1Steps = document.getElementById("chainStage1Steps");
-export const chainStage1StepsVal = readoutSink;
-export const chainStage1CFG = document.getElementById("chainStage1CFG");
-export const chainStage1CFGVal = readoutSink;
-export const chainStage2Sampler = document.getElementById("chainStage2Sampler");
-export const chainStage2Scheduler = document.getElementById("chainStage2Scheduler");
-export const chainStage2Steps = document.getElementById("chainStage2Steps");
-export const chainStage2StepsVal = readoutSink;
-export const chainStage2CFG = document.getElementById("chainStage2CFG");
-export const chainStage2CFGVal = readoutSink;
-export const chainAutoPostProcess = document.getElementById("chainAutoPostProcess");
-export const chainAutoPPRow = document.getElementById("chainAutoPPRow");
 export const defaultsSampler = document.getElementById("defaultsSampler");
 export const defaultsScheduler = document.getElementById("defaultsScheduler");
 export const defaultsSteps = document.getElementById("defaultsSteps");
@@ -260,44 +217,9 @@ export const outputVignetteCanvas = document.getElementById("outputVignetteCanva
 export const btnApplyPostProcess = document.getElementById("btnApplyPostProcess");
 export const btnResetPostProcess = document.getElementById("btnResetPostProcess");
 
-// Chain Phase 1 / Phase 2 controls on Prompt tab
 export const promptSingleControls = document.getElementById("promptSingleControls");
-export const promptChainControls = document.getElementById("promptChainControls");
 
-export const chainPromptP1Model = document.getElementById("chainPromptP1Model");
-export const chainPromptP1Sampler = document.getElementById("chainPromptP1Sampler");
-export const chainPromptP1Scheduler = document.getElementById("chainPromptP1Scheduler");
-export const chainPromptP1Steps = document.getElementById("chainPromptP1Steps");
-export const chainPromptP1StepsVal = readoutSink;
-export const chainPromptP1CFG = document.getElementById("chainPromptP1CFG");
-export const chainPromptP1CFGVal = readoutSink;
-export const chainPromptP1Denoise = document.getElementById("chainPromptP1Denoise");
-export const chainPromptP1DenoiseVal = readoutSink;
-export const chainPromptP1MP = document.getElementById("chainPromptP1MP");
-export const chainPromptP1AR = document.getElementById("chainPromptP1AR");
-export const chainPromptP1Lora1Name = document.getElementById("chainPromptP1Lora1Name");
-export const chainPromptP1Lora1Strength = document.getElementById("chainPromptP1Lora1Strength");
-export const chainPromptP1Lora1StrengthVal = readoutSink;
-export const chainPromptP1Lora2Name = document.getElementById("chainPromptP1Lora2Name");
-export const chainPromptP1Lora2Strength = document.getElementById("chainPromptP1Lora2Strength");
-export const chainPromptP1Lora2StrengthVal = readoutSink;
 
-export const chainPromptP2Model = document.getElementById("chainPromptP2Model");
-export const chainPromptP2Sampler = document.getElementById("chainPromptP2Sampler");
-export const chainPromptP2Scheduler = document.getElementById("chainPromptP2Scheduler");
-export const chainPromptP2Steps = document.getElementById("chainPromptP2Steps");
-export const chainPromptP2StepsVal = readoutSink;
-export const chainPromptP2CFG = document.getElementById("chainPromptP2CFG");
-export const chainPromptP2CFGVal = readoutSink;
-export const chainPromptP2Denoise = document.getElementById("chainPromptP2Denoise");
-export const chainPromptP2DenoiseVal = readoutSink;
-export const chainPromptP2TargetMP = document.getElementById("chainPromptP2TargetMP");
-export const chainPromptP2Lora1Name = document.getElementById("chainPromptP2Lora1Name");
-export const chainPromptP2Lora1Strength = document.getElementById("chainPromptP2Lora1Strength");
-export const chainPromptP2Lora1StrengthVal = readoutSink;
-export const chainPromptP2Lora2Name = document.getElementById("chainPromptP2Lora2Name");
-export const chainPromptP2Lora2Strength = document.getElementById("chainPromptP2Lora2Strength");
-export const chainPromptP2Lora2StrengthVal = readoutSink;
 
 
 // Per-mode model settings: the same unet has different presets/user settings in T2I and I2I

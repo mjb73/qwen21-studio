@@ -15,8 +15,6 @@ export const DEFAULT_STEPS = 8;
 export const DEFAULT_CFG = 1.0;
 export const DEFAULT_DENOISE_T2I = 1.0;
 export const DEFAULT_DENOISE_I2I = 0.8;
-export const DEFAULT_DENOISE_CHAIN_STAGE1 = 1.0;
-export const DEFAULT_DENOISE_CHAIN_STAGE2 = 0.5;
 export const DEFAULT_MP = 1.54;
 // Qwen-Image 2.1 was trained on a fixed table of resolutions. At this app's
 // 64px rounding, 9:16 wants ~1.56-1.60 MP.

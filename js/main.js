@@ -1,19 +1,19 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x64";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x64";
-import * as api from "./api.js?v=x64";
-import * as ui from "./ui.js?v=x64";
-import * as generate from "./generate.js?v=x64";
-import { MAX_SEED } from "./constants.js?v=x64";
-import { initQwenTemplates } from "./qwen-templates.js?v=x64";
-import { setOutputMode } from "./animation.js?v=x64";
-import * as cropper from "./cropper.js?v=x64";
-import * as defaults from "./defaults.js?v=x64";
-import * as models from "./models.js?v=x64";
-import * as postprocess from "./postprocess.js?v=x64";
-import { initBridge, sendRender } from "./bridge.js?v=x64";
-import { initAdjustments } from "./adjustments.js?v=x64";
+import * as state from "./state-v2.js?v=x78";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x78";
+import * as api from "./api.js?v=x78";
+import * as ui from "./ui.js?v=x78";
+import * as generate from "./generate.js?v=x78";
+import { MAX_SEED } from "./constants.js?v=x78";
+import { initQwenTemplates } from "./qwen-templates.js?v=x78";
+import { setOutputMode } from "./animation.js?v=x78";
+import * as cropper from "./cropper.js?v=x78";
+import * as defaults from "./defaults.js?v=x78";
+import * as models from "./models.js?v=x78";
+import * as postprocess from "./postprocess.js?v=x78";
+import { initBridge, sendRender } from "./bridge.js?v=x78";
+import { initAdjustments } from "./adjustments.js?v=x66";
 
 /**
  * A finite number from a field, or the fallback.
@@ -26,6 +26,11 @@ const num = (v, dflt = 0) => {
   const n = typeof v === "number" ? v : parseFloat(v);
   return Number.isFinite(n) ? n : dflt;
 };
+
+// Embedded in the PhotoCraft AI panel (?embed=1&theme=photocraft): the host owns the tabs, so the
+// engine drops its own two tab rows and stacks Prompt -> Generation Setup -> Post-processing as one
+// column; Defaults and Models move behind the panel's Settings button (see openEmbedSettings).
+const EMBEDDED = !!new URLSearchParams(location.search).get("embed");
 
 // ── Inter-app bridge (split wrapper / Prompt Assistant) ──
 // initBridge handles the v1 protocol, replies pong, sends a *receipt* for each
@@ -155,15 +160,6 @@ api.fetchConfig()
         });
       });
     }
-    // Pre-load chain defaults
-    api.fetchDefaults({ action: "load", direction: "forward" })
-      .then(d => {
-        if (d.status === "ok" && d.chain) {
-          mutableState.chainDefaults = d.chain;
-          mutableState.chainDefaultsDirection = "forward";
-        }
-      })
-      .catch(() => {});
   })
   .catch(() => ui.showToast("Failed to load config", "error"));
 
@@ -182,6 +178,10 @@ function setGauge(elFill, elVal, pct, label) {
   if (pct >= 90) elFill.classList.add("danger");
   else if (pct >= 70) elFill.classList.add("warn");
   elVal.textContent = Math.round(pct) + "%" + (label ? " " + label : "");
+  // In the panel the number is hidden and the full reading rides the tooltip of the whole gauge.
+  const box = elFill.closest(".gauge");
+  if (box) box.title = (box.querySelector(".gauge-label") || {}).textContent
+    ? box.querySelector(".gauge-label").textContent + " " + elVal.textContent : elVal.textContent;
 }
 
 function updateGauges() {
@@ -225,6 +225,12 @@ function updateGenSetupSummary() {
 function showPromptSubTab(name) {
   const panes = document.querySelectorAll("#promptPanel .prompt-pane");
   if (!panes.length) return;
+  if (EMBEDDED) {
+    // One flow, no sub-tabs: the three sections are concertinas and only one is open at a time.
+    // The default (and anything unknown) opens Positive Prompt.
+    showEmbedPane(name === "setup" || name === "post" ? name : "prompt");
+    return;
+  }
   const known = [...panes].some(p => p.dataset.pane === name);
   const tab = known ? name : "prompt";
   panes.forEach(p => {
@@ -259,6 +265,109 @@ updateGenSetupSummary();
 let savedSubTab = "prompt";
 try { savedSubTab = localStorage.getItem(PROMPT_SUBTAB_KEY) || "prompt"; } catch (e) {}
 showPromptSubTab(savedSubTab);
+
+// ── Embedded settings sheet (Defaults + Models behind the panel's gear) ────────────────────────
+// The panel posts photocraft-ai-settings {action:"open"} when its gear button is pressed. The two
+// settings panels are moved in here on first open and stay here, hidden with the sheet; the
+// standalone studio still reaches them through its own tabs.
+function openEmbedSettings() {
+  if (!EMBEDDED) return;
+  const overlay = document.getElementById("embedSettings");
+  const body = document.getElementById("embedSettingsBody");
+  const d = document.getElementById("defaultsPanel");
+  const m = document.getElementById("modelsPanel");
+  const ml = document.getElementById("modelsListPanel");
+  if (!overlay || !body || !d || !m || !ml) return;
+  if (!body.dataset.filled) {
+    body.append(d, m, ml);
+    body.dataset.filled = "1";
+    d.classList.add("set-pane");
+    m.classList.add("set-pane");
+    ml.classList.add("set-pane");
+    // The settings areas are an accordion too: one open, Defaults by default.
+    body.querySelectorAll("[data-set-head]").forEach(h => {
+      const go = () => showSettingsPane(h.dataset.setHead);
+      h.addEventListener("click", go);
+      h.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); }
+      });
+    });
+  }
+  overlay.hidden = false;
+  showSettingsPane("defaults");
+  notifySettingsOpen(true);
+  try { defaults.loadDefaultsTab(); } catch (e) {}
+  try { models.loadModelsTab(); } catch (e) {}
+}
+const SETTINGS_PANES = { defaults: "defaultsPanel", models: "modelsPanel", list: "modelsListPanel" };
+function showSettingsPane(name) {
+  const body = document.getElementById("embedSettingsBody");
+  if (!body) return;
+  const key = SETTINGS_PANES[name] ? name : "defaults";
+  const paneId = SETTINGS_PANES[key];
+  body.querySelectorAll(".set-pane").forEach(p => {
+    p.classList.toggle("open", p.id === paneId);
+  });
+  body.querySelectorAll("[data-set-head]").forEach(h => {
+    h.setAttribute("aria-expanded", h.dataset.setHead === key ? "true" : "false");
+  });
+}
+function closeEmbedSettings() {
+  const overlay = document.getElementById("embedSettings");
+  if (overlay) { overlay.hidden = true; notifySettingsOpen(false); }
+}
+const embedSettingsDone = document.getElementById("embedSettingsDone");
+if (embedSettingsDone) embedSettingsDone.addEventListener("click", closeEmbedSettings);
+
+// ── Embedded concertina (Positive Prompt / Generation Setup / Post-processing) ──────────────────
+// In the panel the three panes are an accordion: exactly one open, Positive Prompt by default; the
+// panel itself stays visible and the .pane-body of a closed pane is hidden by CSS.
+function showEmbedPane(name) {
+  const panes = document.querySelectorAll("#promptPanel .prompt-pane");
+  if (!panes.length) return;
+  const known = [...panes].some(p => p.dataset.pane === name);
+  const tab = known ? name : "prompt";
+  panes.forEach(p => {
+    const on = p.dataset.pane === tab;
+    p.classList.toggle("open", on);
+    p.classList.add("active");
+    p.hidden = false;
+  });
+  document.querySelectorAll("#promptPanel [data-pane-head]").forEach(h => {
+    h.setAttribute("aria-expanded", h.dataset.paneHead === tab ? "true" : "false");
+  });
+  updatePromptPaneSummary();
+}
+function updatePromptPaneSummary() {
+  const el = document.getElementById("promptPaneSummary");
+  if (!el) return;
+  const v = (state.positivePrompt && state.positivePrompt.value || "").trim().replace(/\s+/g, " ");
+  el.textContent = v ? (v.length > 34 ? v.slice(0, 33) + "…" : v) : "";
+}
+if (EMBEDDED) {
+  document.querySelectorAll("#promptPanel [data-pane-head]").forEach(h => {
+    const go = () => showEmbedPane(h.dataset.paneHead);
+    h.addEventListener("click", go);
+    h.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); }
+    });
+  });
+  if (state.positivePrompt) state.positivePrompt.addEventListener("input", updatePromptPaneSummary);
+}
+// Tell the host panel when the sheet opens/closes, so it can hide its bottom bar: the sheet then
+// covers the whole column instead of stopping above "Generated images go to".
+function notifySettingsOpen(open) {
+  if (window.parent === window) return;
+  let origin = "*";
+  try { origin = new URL(document.referrer).origin || "*"; } catch (e) {}
+  try { window.parent.postMessage({ type: "photocraft-ai-settings-state", open }, origin); } catch (e) {}
+}
+window.addEventListener("message", (ev) => {
+  const d = ev.data;
+  if (!d || d.type !== "photocraft-ai-settings" || ev.source !== window.parent) return;
+  if (d.action === "open") openEmbedSettings();
+  else if (d.action === "close") closeEmbedSettings();
+});
 
 // ── Preset on model change ─────────────────
 state.unetName.addEventListener("change", () => {
@@ -339,8 +448,7 @@ state.tabBtns.forEach(btn => {
 });
 
 function updateModelVisibility() {
-  const isChain = state.generationMode.value === "T2I -> I2I" || state.generationMode.value === "T2I -> I2I (Reversed)" || state.generationMode.value === "T2I -> I2I (Ernie->Krea2)" || state.generationMode.value === "T2I -> I2I (Krea2->Ernie)" || state.generationMode.value === "T2I -> I2I (Ernie->Ernie)";
-  if (state.modelSelectWrap) state.modelSelectWrap.style.display = isChain ? "none" : "";
+  if (state.modelSelectWrap) state.modelSelectWrap.style.display = "";
 }
 
 // ── Generation mode change ─────────────────
@@ -463,11 +571,9 @@ document.addEventListener("dragleave", (e) => {
   if (e.relatedTarget && e.target !== document && e.target !== document.body) return;
   document.body.classList.remove("image-drop");
 });
-document.addEventListener("drop", (e) => {
-  document.body.classList.remove("image-drop");
-  const file = droppedImageFile(e.dataTransfer);
-  if (!file) return;
-  e.preventDefault();
+// Shared by the drop handler and the panel's forwarded drop: switch to I2I, show Generation
+// Setup so the new Image 1 (and the mode) are visible, then upload.
+function acceptDroppedImage(file) {
   if (!generate.takesImageInput(state.unetName.value, state.clipType && state.clipType.value)) {
     ui.showToast("This model writes from text only — no image was added", "error");
     return;
@@ -478,9 +584,29 @@ document.addEventListener("drop", (e) => {
     ui.updatePromptFieldVisibility();
     ui.updateDimensionVisibility();
     ui.applyPromptDefaultsForMode("I2I");
+    updateGenSetupSummary();
   }
   takeImageFile(file);
+  if (EMBEDDED && typeof showEmbedPane === "function") showEmbedPane("setup");
   ui.showToast("Image dropped — uploaded as Image 1", "success");
+}
+document.addEventListener("drop", (e) => {
+  document.body.classList.remove("image-drop");
+  const file = droppedImageFile(e.dataTransfer);
+  if (!file) return;
+  e.preventDefault();
+  acceptDroppedImage(file);
+});
+// The PhotoCraft AI panel forwards a file dropped on its own chrome (topbar, tabs) while the
+// Generate tab is showing: the drop happens outside the iframe, so it arrives here as a message.
+window.addEventListener("message", (ev) => {
+  const d = ev.data;
+  if (!d || d.type !== "photocraft-ai-image-file" || !d.file) return;
+  const blob = d.file;
+  const file = (typeof File === "function")
+    ? new File([blob], blob.name || "dropped.png", { type: blob.type || "image/png" })
+    : blob;
+  acceptDroppedImage(file);
 });
 
 // ── Auto-resize textarea ─────────────────
@@ -502,8 +628,7 @@ function resolveModelDefault(unet, field, fallback) {
 // ── PhotoCraft as the I2I source (inside the panel only) ─────────
 // The panel is the only place with an editor to ask, so the checkbox is hidden when the studio
 // runs on its own; when it is ticked the file input is disabled, because the picture comes from
-// PhotoCraft instead of from disk.
-const EMBEDDED = window.parent !== window;
+// PhotoCraft instead of from disk. EMBEDDED is declared with the modules' constants at the top.
 // Where the next render's input came from: cleared whenever a file is chosen or pasted instead.
 const renderSource = { from_photocraft: false, doc: "", size: null };
 if (state.pcSourceWrap) state.pcSourceWrap.style.display = EMBEDDED ? "flex" : "none";
@@ -687,100 +812,6 @@ state.btnGenerate.addEventListener("click", async () => {
     timestamp: Date.now(),
   };
 
-  // T2I -> I2I chain modes
-  if (mode === "T2I -> I2I" || mode === "T2I -> I2I (Reversed)" || mode === "T2I -> I2I (Ernie->Krea2)" || mode === "T2I -> I2I (Krea2->Ernie)" || mode === "T2I -> I2I (Ernie->Ernie)") {
-    const reversed = mode === "T2I -> I2I (Reversed)";
-    const ernieToKrea2 = mode === "T2I -> I2I (Ernie->Krea2)";
-    const krea2ToErnie = mode === "T2I -> I2I (Krea2->Ernie)";
-    const ernieUpscale = mode === "T2I -> I2I (Ernie->Ernie)";
-    const cd = mutableState.chainDefaults || {};
-
-    // Resolve effective stage configs.
-    // Phase 1 is always T2I, Phase 2 is always I2I. The direction only affects
-    // which model runs in each phase (hardcoded below). Do NOT swap stage1/stage2
-    // between phases — it would swap mode-specific params (denoise) too.
-    let stage1Config = cd.stage1 || {};
-    let stage2Config = cd.stage2 || {};
-    // If no chain defaults, bootstrap from server presets (fallback hardcoded values below)
-
-    if (ernieUpscale) {
-      // Stage 1: Ernie T2I (same as reversed/ernieToKrea2)
-      job.snapshot.generation_mode = "T2I";
-      job.snapshot.unet_name = "ernie-image-turbo.safetensors";
-      job.snapshot.clip_name = "ministral-3-3b.safetensors";
-      job.snapshot.clip_type = "flux2";
-      job.snapshot.vae_name = "flux2-vae.safetensors";
-    } else if (krea2ToErnie) {
-      // Stage 1: Krea-2 T2I
-      job.snapshot.generation_mode = "T2I";
-      job.snapshot.unet_name = "krea2_turbo_fp8_scaled.safetensors";
-      job.snapshot.clip_name = "qwen3vl_4b_fp8_scaled.safetensors";
-      job.snapshot.clip_type = "krea2";
-      job.snapshot.vae_name = "qwen_image_vae.safetensors";
-    } else if (reversed || ernieToKrea2) {
-      // Stage 1: Ernie T2I
-      job.snapshot.generation_mode = "T2I";
-      job.snapshot.unet_name = "ernie-image-turbo.safetensors";
-      job.snapshot.clip_name = "ministral-3-3b.safetensors";
-      job.snapshot.clip_type = "flux2";
-      job.snapshot.vae_name = "flux2-vae.safetensors";
-    } else {
-      // Stage 1: z-image turbo T2I
-      job.snapshot.generation_mode = "T2I";
-      job.snapshot.unet_name = "z_image_turbo_bf16.safetensors";
-      job.snapshot.clip_name = "qwen_3_4b.safetensors";
-      job.snapshot.clip_type = "lumina2";
-      job.snapshot.vae_name = "Turbo_z_ae.safetensors";
-    }
-
-    // Stage 1 parameters — read from Phase 1 panel (user may have tweaked them)
-    job.snapshot.sampler = (state.chainPromptP1Sampler && state.chainPromptP1Sampler.value) || stage1Config.sampler || "euler";
-    job.snapshot.scheduler = (state.chainPromptP1Scheduler && state.chainPromptP1Scheduler.value) || stage1Config.scheduler || "simple";
-    job.snapshot.steps = Number.isFinite(parseInt(state.chainPromptP1Steps?.value, 10)) ? parseInt(state.chainPromptP1Steps.value, 10) : (stage1Config.steps ?? 8);
-    job.snapshot.cfg = Number.isFinite(parseFloat(state.chainPromptP1CFG?.value)) ? parseFloat(state.chainPromptP1CFG.value) : (stage1Config.cfg ?? 1.0);
-    job.snapshot.denoise = Number.isFinite(parseFloat(state.chainPromptP1Denoise?.value)) ? parseFloat(state.chainPromptP1Denoise.value) : (stage1Config.denoise ?? 1.0);
-    job.snapshot.mp = Number.isFinite(parseFloat(state.chainPromptP1MP?.value)) ? parseFloat(state.chainPromptP1MP.value) : (stage1Config.mp ?? 1.54);
-    job.snapshot.ar = (state.chainPromptP1AR?.value) || stage1Config.ar || "9:16";
-    job.snapshot.lora1_name = (state.chainPromptP1Lora1Name?.value) || stage1Config.lora1_name || "none";
-    job.snapshot.lora1_strength = Number.isFinite(parseFloat(state.chainPromptP1Lora1Strength?.value)) ? parseFloat(state.chainPromptP1Lora1Strength.value) : (stage1Config.lora1_strength ?? 0.0);
-    job.snapshot.lora2_name = (state.chainPromptP1Lora2Name?.value) || stage1Config.lora2_name || "none";
-    job.snapshot.lora2_strength = Number.isFinite(parseFloat(state.chainPromptP1Lora2Strength?.value)) ? parseFloat(state.chainPromptP1Lora2Strength.value) : (stage1Config.lora2_strength ?? 0.0);
-    job.snapshot.seed = state.seed.value;
-
-    job.snapshot.dimension_mode = "MP + AR";
-    const ar = ui.parseAspectRatio(job.snapshot.ar);
-    [job.snapshot.width, job.snapshot.height] = ui.calcDimensions(parseFloat(job.snapshot.mp) || 1.54, ar);
-
-    // Store the effective stage2 config SO THAT deferStage2/flushDeferredStage2 use live panel values
-    job.chainConfig = {
-      stage2: {
-        generation_mode: "I2I",
-        reversed: reversed,
-        ernieToKrea2: ernieToKrea2,
-        krea2ToErnie: krea2ToErnie,
-        ernieUpscale: ernieUpscale,
-        _effectiveStage2: stage2Config,
-        // Capture live Phase 2 panel overrides (user may have tweaked them)
-        sampler: (state.chainPromptP2Sampler && state.chainPromptP2Sampler.value) || stage2Config.sampler || "euler",
-        scheduler: (state.chainPromptP2Scheduler && state.chainPromptP2Scheduler.value) || stage2Config.scheduler || "simple",
-        steps: Number.isFinite(parseInt(state.chainPromptP2Steps?.value, 10)) ? parseInt(state.chainPromptP2Steps.value, 10) : (stage2Config.steps ?? 8),
-        cfg: Number.isFinite(parseFloat(state.chainPromptP2CFG?.value)) ? parseFloat(state.chainPromptP2CFG.value) : (stage2Config.cfg ?? 1.0),
-        denoise: Number.isFinite(parseFloat(state.chainPromptP2Denoise?.value)) ? parseFloat(state.chainPromptP2Denoise.value) : (stage2Config.denoise ?? 0.5),
-        upscale: (() => {
-          const p1MP = Number.isFinite(parseFloat(state.chainPromptP1MP?.value)) ? parseFloat(state.chainPromptP1MP.value) : (stage1Config.mp ?? 1.54);
-          const p2TargetMP = Number.isFinite(parseFloat(state.chainPromptP2TargetMP?.value)) ? parseFloat(state.chainPromptP2TargetMP.value) : p1MP;
-          return p1MP > 0 ? Math.sqrt(Math.max(0.01, p2TargetMP) / p1MP) : 1.0;
-        })(),
-        lora1_name: (state.chainPromptP2Lora1Name?.value) || stage2Config.lora1_name || "none",
-        lora1_strength: Number.isFinite(parseFloat(state.chainPromptP2Lora1Strength?.value)) ? parseFloat(state.chainPromptP2Lora1Strength.value) : (stage2Config.lora1_strength ?? 0.0),
-        lora2_name: (state.chainPromptP2Lora2Name?.value) || stage2Config.lora2_name || "none",
-        lora2_strength: Number.isFinite(parseFloat(state.chainPromptP2Lora2Strength?.value)) ? parseFloat(state.chainPromptP2Lora2Strength.value) : (stage2Config.lora2_strength ?? 0.0),
-      }
-    };
-    job.snapshot.upscale = job.chainConfig.stage2.upscale;
-    mutableState.activeT2ICount++;
-    console.log("[CHAIN] Created chain job", job.id, "reversed:", reversed, "ernieToKrea2:", ernieToKrea2, "krea2ToErnie:", krea2ToErnie, "ernieUpscale:", ernieUpscale, "chainConfig:", job.chainConfig);
-  }
 
   mutableState.jobQueue.push(job);
   generate.renderQueue();
@@ -1044,18 +1075,11 @@ if (state.btnCopyCrop) {
 // ── Defaults Tab Logic ─────────────────────
 // The model sub-tabs are built from the registry (js/models.js) after /api/config answers, so
 // these are delegated rather than bound to the buttons that happened to exist at load.
+// The model picker is a dropdown (space over eight tabs); picking one loads its defaults.
 const defaultsTabBar = document.getElementById("defaultsModelTabs");
-if (defaultsTabBar) {
-  defaultsTabBar.addEventListener("click", (event) => {
-    const btn = event.target.closest(".sub-tab-btn");
-    if (!btn) return;
-    defaultsTabBar.querySelectorAll(".sub-tab-btn").forEach(b => b.classList.toggle("active", b === btn));
-    defaults.loadDefaultsTab();
-  });
-}
+if (defaultsTabBar) defaultsTabBar.addEventListener("change", defaults.loadDefaultsTab);
 
 state.defaultsMode.addEventListener("change", defaults.loadDefaultsTab);
-if (state.chainDirection) state.chainDirection.addEventListener("change", defaults.loadDefaultsTab);
 if (state.btnSaveDefaults) state.btnSaveDefaults.addEventListener("click", defaults.saveDefaults);
 if (state.btnResetDefaults) state.btnResetDefaults.addEventListener("click", defaults.resetDefaults);
 // Paths moved to the Models tab (js/models.js owns those fields).
@@ -1088,28 +1112,7 @@ ui.bindRange(state.defaultsCFG, state.defaultsCFGVal);
 ui.bindRange(state.defaultsDenoise, state.defaultsDenoiseVal);
 ui.bindRange(state.defaultsLora1Strength, state.defaultsLora1StrengthVal);
 ui.bindRange(state.defaultsLora2Strength, state.defaultsLora2StrengthVal);
-if (state.chainStage1Denoise) ui.bindRange(state.chainStage1Denoise, state.chainStage1DenoiseVal);
-if (state.chainStage2Denoise) ui.bindRange(state.chainStage2Denoise, state.chainStage2DenoiseVal);
-if (state.chainUpscale) ui.bindRange(state.chainUpscale, state.chainUpscaleVal);
-if (state.chainStage1Steps) ui.bindRange(state.chainStage1Steps, state.chainStage1StepsVal);
-if (state.chainStage1CFG) ui.bindRange(state.chainStage1CFG, state.chainStage1CFGVal);
-if (state.chainStage2Steps) ui.bindRange(state.chainStage2Steps, state.chainStage2StepsVal);
-if (state.chainStage2CFG) ui.bindRange(state.chainStage2CFG, state.chainStage2CFGVal);
-if (state.chainStage1Lora1Strength) ui.bindRange(state.chainStage1Lora1Strength, state.chainStage1Lora1StrengthVal);
-if (state.chainStage1Lora2Strength) ui.bindRange(state.chainStage1Lora2Strength, state.chainStage1Lora2StrengthVal);
-if (state.chainStage2Lora1Strength) ui.bindRange(state.chainStage2Lora1Strength, state.chainStage2Lora1StrengthVal);
-if (state.chainStage2Lora2Strength) ui.bindRange(state.chainStage2Lora2Strength, state.chainStage2Lora2StrengthVal);
 // Prompt tab Phase 1 / Phase 2 ranges
-if (state.chainPromptP1Steps) ui.bindRange(state.chainPromptP1Steps, state.chainPromptP1StepsVal);
-if (state.chainPromptP1CFG) ui.bindRange(state.chainPromptP1CFG, state.chainPromptP1CFGVal);
-if (state.chainPromptP1Denoise) ui.bindRange(state.chainPromptP1Denoise, state.chainPromptP1DenoiseVal);
-if (state.chainPromptP1Lora1Strength) ui.bindRange(state.chainPromptP1Lora1Strength, state.chainPromptP1Lora1StrengthVal);
-if (state.chainPromptP1Lora2Strength) ui.bindRange(state.chainPromptP1Lora2Strength, state.chainPromptP1Lora2StrengthVal);
-if (state.chainPromptP2Steps) ui.bindRange(state.chainPromptP2Steps, state.chainPromptP2StepsVal);
-if (state.chainPromptP2CFG) ui.bindRange(state.chainPromptP2CFG, state.chainPromptP2CFGVal);
-if (state.chainPromptP2Denoise) ui.bindRange(state.chainPromptP2Denoise, state.chainPromptP2DenoiseVal);
-if (state.chainPromptP2Lora1Strength) ui.bindRange(state.chainPromptP2Lora1Strength, state.chainPromptP2Lora1StrengthVal);
-if (state.chainPromptP2Lora2Strength) ui.bindRange(state.chainPromptP2Lora2Strength, state.chainPromptP2Lora2StrengthVal);
 
 // ── Post-processing: Vibrance / Curves layers in the picture open in PhotoCraft ──
 initAdjustments();

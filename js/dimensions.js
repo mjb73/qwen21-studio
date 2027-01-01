@@ -1,8 +1,8 @@
 /* dimensions.js — aspect ratio parsing, dimension calculation, I2I dimension updates */
 
-import * as state from "./state-v2.js?v=x64";
-import { mutableState } from "./state-v2.js?v=x64";
-import { calcDimensionsApi } from "./api.js?v=x64";
+import * as state from "./state-v2.js?v=x78";
+import { mutableState } from "./state-v2.js?v=x78";
+import { calcDimensionsApi } from "./api.js?v=x78";
 
 export function parseAspectRatio(arStr) {
   arStr = (arStr || "").trim();
@@ -112,7 +112,6 @@ export function updateI2IDimensions() {
 
 export function updateDimensionVisibility() {
   const isMPAR = state.dimensionMode.value === "MP + AR";
-  const isChain = state.generationMode.value === "T2I -> I2I" || state.generationMode.value === "T2I -> I2I (Reversed)" || state.generationMode.value === "T2I -> I2I (Ernie->Krea2)" || state.generationMode.value === "T2I -> I2I (Krea2->Ernie)" || state.generationMode.value === "T2I -> I2I (Ernie->Ernie)";
   const isT2I = state.generationMode.value === "T2I";
   const isI2I = state.generationMode.value === "I2I";
 

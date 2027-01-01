@@ -458,93 +458,6 @@ body::before {
 .form-row.three > .field { flex: 1 1 30%; min-width: 150px; }
 .form-row > .field.stretch { flex: 2 1 225px; }
 
-/* Chain defaults two-column layout */
-.chain-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  margin-bottom: 18px;
-}
-.chain-col {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px;
-}
-.chain-col .section-header {
-  font-size: 1.1rem;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-}
-.chain-col .field {
-  margin-bottom: 10px;
-}
-
-/* --- Phase 1 / Phase 2 column overrides: compact fit --- */
-.chain-col .form-row {
-  display: flex;
-  gap: 8px;
-}
-.chain-col .form-row > .field {
-  flex: 1 1 100%;
-  min-width: 0;
-}
-.chain-col .field input,
-.chain-col .field select {
-  font-size: 0.75rem;
-  padding: 8px 10px;
-  border-radius: 10px;
-}
-.chain-col .field input[type="range"] {
-  height: 6px;
-}
-.chain-col .field input[type="range"]::-webkit-slider-thumb {
-  width: 22px;
-  height: 22px;
-}
-.chain-col .field label {
-  font-size: 0.95rem;
-  margin-bottom: 4px;
-}
-
-/* --- Prompt-tab chain columns: stacked vertical, compact fit --- */
-#promptPanel .chain-columns {
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
-#promptPanel .chain-col {
-  padding: 12px;
-  gap: 6px;
-}
-#promptPanel .chain-col .section-header {
-  font-size: 1rem;
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-}
-#promptPanel .chain-col .field {
-  margin-bottom: 6px;
-}
-#promptPanel .chain-col .field label {
-  font-size: 1.1rem;
-  margin-bottom: 4px;
-}
-#promptPanel .chain-col .form-row {
-  gap: 8px;
-}
-#promptPanel .chain-col .field input,
-#promptPanel .chain-col .field select {
-  font-size: 0.85rem;
-  padding: 10px 12px;
-  border-radius: 10px;
-}
-#promptPanel .chain-col .field input[type="range"] {
-  height: 5px;
-}
-#promptPanel .chain-col .field input[type="range"]::-webkit-slider-thumb {
-  width: 18px;
-  height: 18px;
-}
-
 /* --- Skeleton row: tight layout --- */
 #skeletonRow {
   align-items: flex-start;
@@ -2065,6 +1978,7 @@ html[data-theme="photocraft"] .tpl-item:focus-visible { background: #454545; col
   color: var(--muted, #9aa); font-size: 11px; text-align: left; text-decoration: underline;
 }
 .models-link:hover { color: var(--text, #eee); }
+.models-link.inline { display: inline; margin: 0 0 0 3px; font-size: inherit; }
 .model-card .field { margin-bottom: 8px; }
 
 /* Prompt sub-tabs: three compact tabs above the active pane (Prompt / Setup / Post) */
@@ -2105,3 +2019,129 @@ body.image-drop::after {
   font-weight: 600;
   pointer-events: none;
 }
+
+/* ============================================================================================
+   Embedded PhotoCraft AI: one flow instead of three tab levels
+   The host panel already has the job tabs (Generate / Cutout / Upscale). Inside the panel the
+   engine drops both of its own tab rows — Prompt/Defaults/Models (settings, moved behind the
+   panel's gear button) and Prompt/Setup/Post (the same three sections stack as one column) —
+   and the Status box + three gauge cards become one 20 px strip.
+   ============================================================================================ */
+html[data-theme="photocraft"] body.embedded #stickyHeader,
+html[data-theme="photocraft"] body.embedded #promptSubTabs { display: none; }
+html[data-theme="photocraft"] body.embedded .prompt-pane,
+html[data-theme="photocraft"] body.embedded .prompt-pane[hidden] { display: block; }
+
+/* status text + three bare bars, one line */
+html[data-theme="photocraft"] body.embedded #embedStrip {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 6px; min-height: 20px;
+}
+html[data-theme="photocraft"] body.embedded #embedStrip .form-row {
+  flex: 1 1 auto; min-width: 0; margin: 0 !important; gap: 0;
+}
+html[data-theme="photocraft"] body.embedded #embedStrip .field {
+  flex: 1 1 auto; min-width: 0; margin: 0;
+}
+html[data-theme="photocraft"] body.embedded #embedStrip .field label { display: none; }
+html[data-theme="photocraft"] body.embedded #status {
+  width: 100%; height: 20px; min-height: 0; padding: 0; border: 0; background: transparent;
+  font-family: var(--font-mono); font-size: 10.5px; color: var(--muted);
+  text-overflow: ellipsis;
+}
+html[data-theme="photocraft"] body.embedded #gaugeRow {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin: 0;
+}
+html[data-theme="photocraft"] body.embedded .gauge {
+  display: flex; align-items: center; gap: 3px;
+  padding: 0; border: 0; border-radius: 0; background: none;
+}
+html[data-theme="photocraft"] body.embedded .gauge-label {
+  font-size: 9px; letter-spacing: 0.4px; text-transform: uppercase; color: var(--muted);
+}
+html[data-theme="photocraft"] body.embedded .gauge-track { width: 22px; height: 3px; }
+html[data-theme="photocraft"] body.embedded .gauge-value { display: none; }
+
+/* settings sheet: Defaults + Models, opened by the panel's gear */
+html[data-theme="photocraft"] body.embedded #embedSettings {
+  position: fixed; inset: 0; z-index: 9998;
+  display: flex; flex-direction: column;
+  background: var(--bg-0); color: var(--text);
+}
+html[data-theme="photocraft"] body.embedded #embedSettings[hidden] { display: none; }
+html[data-theme="photocraft"] body.embedded #embedSettingsTop {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+  height: 32px; padding: 0 10px;
+  background: var(--bg-1); border-bottom: 1px solid var(--border);
+  font-family: var(--font-display); font-size: 12px; font-weight: 600; color: var(--text);
+}
+html[data-theme="photocraft"] body.embedded #embedSettingsTop .btn {
+  padding: 3px 12px; font-size: 11.5px;
+  /* the narrow-width media query sets .btn { flex: 1 1 auto }, which stretched Done across the row */
+  flex: 0 0 auto;
+}
+html[data-theme="photocraft"] body.embedded #embedSettingsBody {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 10px 14px;
+}
+html[data-theme="photocraft"] body.embedded #embedSettingsBody .tab-panel { display: block; }
+/* model names in the Defaults sub-tabs are long: wrap the row and ellipsize each, never scroll
+   the sheet sideways */
+html[data-theme="photocraft"] body.embedded #embedSettingsBody .sub-tabs { flex-wrap: wrap; gap: 2px; }
+html[data-theme="photocraft"] body.embedded #embedSettingsBody .sub-tab-btn {
+  flex: 1 1 auto; min-width: 0; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ── The three sections as an accordion (embedded only) ─────────────────────────────────────
+   Exactly one .prompt-pane carries .open (showEmbedPane, Positive Prompt by default) and only its
+   .pane-body shows. The prompt pane's header exists for the accordion; standalone the sub-tab
+   label already names that pane, so the header stays hidden there. */
+.embed-pane-head[data-pane-head="prompt"] { display: none; }
+html[data-theme="photocraft"] body.embedded #promptPanel .embed-pane-head {
+  display: flex; align-items: center; gap: 6px;
+  cursor: pointer; user-select: none;
+}
+html[data-theme="photocraft"] body.embedded #promptPanel .embed-pane-head:hover { color: var(--text); }
+html[data-theme="photocraft"] body.embedded #promptPanel .embed-pane-head:focus-visible {
+  outline: 1px solid var(--accent); outline-offset: 2px;
+}
+html[data-theme="photocraft"] body.embedded #promptPanel .embed-pane-head::after {
+  content: ""; flex: none; width: 6px; height: 6px; margin-left: auto;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: rotate(45deg); transition: transform 0.15s ease;
+}
+html[data-theme="photocraft"] body.embedded #promptPanel .embed-pane-head[aria-expanded="true"]::after {
+  transform: rotate(-135deg);
+}
+html[data-theme="photocraft"] body.embedded #promptPanel .prompt-pane:not(.open) .pane-body { display: none; }
+/* the accordion header already says "Positive Prompt" — drop the duplicate inline label, keep
+   the Templates / Paste buttons on their own line inside the open prompt */
+html[data-theme="photocraft"] body.embedded #promptPanel .label-row { justify-content: flex-end; }
+html[data-theme="photocraft"] body.embedded #promptPanel .label-row label { display: none; }
+
+/* ── The settings sheet's two areas (Defaults, ComfyUI Folder) as an accordion ────────────────
+   Embedded only: showSettingsPane keeps exactly one .set-pane .open, Defaults by default; a
+   closed pane shows nothing under its header. Standalone the two are tabs and this never matches. */
+html[data-theme="photocraft"] body.embedded #embedSettingsBody .set-head {
+  display: flex; align-items: center; gap: 6px;
+  cursor: pointer; user-select: none;
+}
+html[data-theme="photocraft"] body.embedded #embedSettingsBody .set-head:hover { color: var(--text); }
+html[data-theme="photocraft"] body.embedded #embedSettingsBody .set-head:focus-visible {
+  outline: 1px solid var(--accent); outline-offset: 2px;
+}
+html[data-theme="photocraft"] body.embedded #embedSettingsBody .set-head::after {
+  content: ""; flex: none; width: 6px; height: 6px; margin-left: auto;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: rotate(45deg); transition: transform 0.15s ease;
+}
+html[data-theme="photocraft"] body.embedded #embedSettingsBody .set-head[aria-expanded="true"]::after {
+  transform: rotate(-135deg);
+}
+html[data-theme="photocraft"] body.embedded #embedSettingsBody .set-pane:not(.open) .glass-panel > *:not(.set-head) {
+  display: none;
+}
+
+/* ComfyUI folder: path input and its two buttons share one row */
+.folder-row { display: flex; gap: 6px; align-items: center; }
+.folder-row input { flex: 1 1 auto; min-width: 0; width: auto; }

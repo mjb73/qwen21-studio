@@ -16,7 +16,19 @@
  * hidden ones otherwise, and unticking hides them (they stay in the stack — nothing is deleted).
  */
 
-import { showToast } from "./ui.js?v=x64";
+import { showToast } from "./ui.js?v=x78";
+
+/* Post-processing talks to the user through the panel's log bar, never a popup: the engine's
+   toast covered the panel for three seconds over a failed checkbox. Standalone (no host) keeps
+   the toast, because there is no log bar to write to. */
+function panelLog(text, cls) {
+  if (window.parent === window) { showToast(text, cls === "bad" ? "error" : "success"); return; }
+  let origin = "*";
+  try { origin = new URL(document.referrer).origin || "*"; } catch (e) {}
+  try {
+    window.parent.postMessage({ type: "photocraft-ai-log", cls: cls || "ok", text: String(text || "") }, origin);
+  } catch (e) {}
+}
 
 const LABEL = { vibrance: "Vibrance", curves: "Curves" };
 const ID_SUFFIX = { vibrance: "Vibrance", curves: "Curves" };
@@ -116,9 +128,9 @@ async function act(payload) {
     const res = await ask(payload);
     // A checkbox tick needs no popup: the box itself shows the new state. Only the buttons'
     // replies ("Added Vibrance…") are worth a toast; failures still report.
-    if (res.message && payload.action !== "toggle") showToast(res.message, "success");
+    if (res.message && (payload.action !== "toggle" || res.no_doc)) panelLog(res.message, "ok");
   } catch (e) {
-    showToast(e.message, "error");
+    panelLog(e.message, "bad");
   } finally {
     const res = await refresh();
     if (!res && summary) summary.textContent = before;   // keep the old summary if the answer failed
@@ -147,7 +159,7 @@ export function initAdjustments() {
         // dropping the click silently.
         if (busy) {
           box.checked = !!lastPrefs[kind];
-          showToast("Another Post-processing step is still running — try again in a moment.", "error");
+          panelLog("Another Post-processing step is still running — try again in a moment.", "bad");
           return;
         }
         // Toggle: remembers the choice for every picture that arrives next AND applies it to the

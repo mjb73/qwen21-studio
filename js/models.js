@@ -7,42 +7,15 @@
  * them back and the server writes config.json (plus the presets/lists the rest of the app reads).
  */
 
-import * as state from "./state-v2.js?v=x64";
-import { mutableState } from "./state-v2.js?v=x64";
-import { fetchRegistry, saveRegistry, detectComfy, fetchConfig } from "./api.js?v=x64";
-import { showToast, fillSelect, fillModelSelect } from "./ui.js?v=x64";
+import * as state from "./state-v2.js?v=x78";
+import { mutableState } from "./state-v2.js?v=x78";
+import { fetchRegistry, saveRegistry, detectComfy, fetchConfig } from "./api.js?v=x78";
+import { showToast, fillSelect, fillModelSelect } from "./ui.js?v=x78";
 
 let reg = null;          // last /api/registry payload
 let dirty = false;       // unsaved edits exist
 
 const el = (id) => document.getElementById(id);
-
-// ── Family hints: which encoder / VAE a model name usually goes with ─────────────
-// Only a starting point for the Guess button — every field stays editable, and a wrong guess
-// costs one dropdown change instead of a failed render.
-const FAMILY_HINTS = [
-  { test: /qwen_?image_?2\.1|qwenimage21/i, type: "qwen_image", encoder: /qwen3vl/i, vae: /qwen_image_2\.1|qwen_image/i },
-  { test: /krea/i, type: "krea2", encoder: /qwen3vl_?4b/i, vae: /qwen_image_vae/i },
-  { test: /z_?anime|z_?image/i, type: "lumina2", encoder: /qwen_?3_?4b/i, vae: /turbo_z_ae|z_?ae/i },
-  { test: /ernie|jibmix/i, type: "flux2", encoder: /ministral|flux2|gemma/i, vae: /flux2/i },
-  { test: /moss/i, type: "moss_image", encoder: /qwen3\.?5|qwen3vl/i, vae: /flux2_vae_small|moss/i },
-];
-
-function hintFor(unetName) {
-  const name = unetName || "";
-  return FAMILY_HINTS.find(h => h.test.test(name)) || null;
-}
-
-function guessEncoderType(unetName) {
-  const hint = hintFor(unetName);
-  return hint ? hint.type : "";
-}
-
-function bestMatch(files, pattern) {
-  if (!files || !files.length) return "";
-  const hit = files.find(f => pattern.test(f.name));
-  return hit ? hit.name : "";
-}
 
 // ── Rendering ───────────────────────────────────────────────────────────────────
 function optionList(select, names, current, emptyLabel) {
@@ -83,14 +56,21 @@ function renderFolders() {
   el("modelsOutputDir").value = reg.paths.output_dir || "";
   el("modelsLorasRoot").value = reg.paths.loras_root || "";
   el("modelsComfyHost").value = reg.paths.comfy_host || "";
+  // One line: status + short counts. The scanned folder paths are diagnostic, so they live
+  // under "More paths…" instead of taking a row under the field.
+  const SHORT = { unet: "models", text_encoder: "enc", vae: "VAE", lora: "LoRA", clip: "CLIP" };
   const counts = Object.entries(reg.scanned || {})
-    .map(([kind, files]) => `${files.length} ${kind.replace("_", " ")}${files.length === 1 ? "" : "s"}`)
-    .join("  ·  ");
+    .map(([kind, files]) => `${files.length} ${SHORT[kind] || kind.replace("_", " ")}`)
+    .join(" · ");
   const dirs = (reg.dirs_resolved && reg.dirs_resolved.unet) || [];
-  el("modelsFolderStatus").innerHTML =
-    `<span class="${reg.comfy_running ? "ok" : "warn"}">${reg.comfy_running ? "ComfyUI answering" : "ComfyUI not answering"}</span>` +
-    ` — found ${counts || "nothing"}` +
-    `<br><span class="dim">${dirs.length ? dirs.join("   ") : "no model folders"}</span>`;
+  // Kept short so the inline "(more paths…)" toggle fits on the same line in the panel column.
+  const st = el("modelsFolderStatus");
+  st.innerHTML =
+    `<span class="${reg.comfy_running ? "ok" : "warn"}">${reg.comfy_running ? "● ComfyUI" : "○ ComfyUI"}</span>` +
+    ` — ${counts || "found nothing"}`;
+  st.title = (reg.comfy_running ? "ComfyUI answering" : "ComfyUI not answering") + " — found " +
+    Object.entries(reg.scanned || {}).map(([k, f]) => `${f.length} ${k.replace("_", " ")}${f.length === 1 ? "" : "s"}`).join(", ");
+  if (el("modelsDirs")) el("modelsDirs").textContent = dirs.length ? dirs.join(" · ") : "no model folders";
 }
 
 function renderCard(entry, index) {
@@ -171,34 +151,11 @@ function renderCard(entry, index) {
   slabel2.textContent = "Scheduler";
   schedWrap.append(slabel2, sched);
   row2.appendChild(schedWrap);
-  const guessWrap = document.createElement("div");
-  guessWrap.className = "field";
-  const guess = document.createElement("button");
-  guess.className = "btn secondary model-guess";
-  guess.textContent = "Guess encoder + VAE";
-  guessWrap.appendChild(guess);
-  row2.appendChild(guessWrap);
   card.appendChild(row2);
 
   // ── behaviour ──
   card.addEventListener("input", () => { dirty = true; });
   card.addEventListener("change", () => { dirty = true; });
-
-  guess.addEventListener("click", () => {
-    const name = unet.value;
-    const hint = hintFor(name);
-    if (hint) {
-      encType.value = hint.type;
-      const enc = bestMatch(filesOf("text_encoder"), hint.encoder);
-      const v = bestMatch(filesOf("vae"), hint.vae);
-      if (enc) encoder.value = enc;
-      if (v) vae.value = v;
-      showToast(hint.type ? `Guessed ${hint.type}` : "No known family for that file", "success");
-    } else {
-      showToast("No known family for that file — pick the encoder and VAE yourself", "error");
-    }
-    dirty = true;
-  });
 
   // No confirm() dialog: removing a card only edits the list in front of you — nothing is written
   // until Save models, so a mistake costs a reload. A modal here also blocks a panel that hosts
@@ -275,6 +232,7 @@ export function loadModelsTab(force) {
     mutableState.registryModels = (data.models || []).map(m => ({ ...m }));
     renderFolders();
     renderList();
+    refreshAppFromRegistry(data);
     dirty = false;
   });
 }
@@ -282,8 +240,11 @@ export function loadModelsTab(force) {
 function refreshAppFromRegistry(data) {
   // The saved registry is what the rest of the app selects from, so rebuild both the Prompt tab's
   // model list and the Defaults sub-tabs from the payload the server just returned.
+  // The select value stays the file name (that is what the API takes); the label shown to the
+  // user is the friendly model name from the registry ("Qwen-Image 2.1", not the .safetensors file).
   const info = (data.models || []).map(m => ({
     name: m.unet,
+    label: m.name || "",
     kind: /\.gguf$/i.test(m.unet) ? "gguf" : "safetensors",
     size_gb: null,
   }));
@@ -298,26 +259,19 @@ function refreshAppFromRegistry(data) {
 }
 
 export function rebuildDefaultsTabs(models) {
-  const bar = el("defaultsModelTabs");
-  if (!bar) return;
-  const activeModel = (bar.querySelector(".sub-tab-btn.active") || {}).dataset
-    ? bar.querySelector(".sub-tab-btn.active").dataset.model : "";
-  bar.innerHTML = "";
+  const sel = el("defaultsModelTabs");
+  if (!sel) return;
+  const activeModel = sel.value || "";
+  sel.innerHTML = "";
   models.forEach(m => {
-    const btn = document.createElement("button");
-    btn.className = "sub-tab-btn";
-    btn.dataset.model = m.unet;
-    btn.textContent = m.name || m.unet;
-    btn.title = m.unet;
-    bar.appendChild(btn);
+    const opt = document.createElement("option");
+    opt.value = m.unet;
+    opt.textContent = m.name || m.unet;
+    opt.title = m.unet;
+    sel.appendChild(opt);
   });
-  const chain = document.createElement("button");
-  chain.className = "sub-tab-btn";
-  chain.dataset.model = "chain";
-  chain.textContent = "Chain";
-  bar.appendChild(chain);
-  const keep = [...bar.querySelectorAll(".sub-tab-btn")].find(b => b.dataset.model === activeModel);
-  (keep || bar.querySelector(".sub-tab-btn")).classList.add("active");
+  if (activeModel && [...sel.options].some(o => o.value === activeModel)) sel.value = activeModel;
+
 }
 
 function save() {
@@ -434,6 +388,9 @@ export function bindModelsTab() {
   el("btnToggleAdvanced").addEventListener("click", () => {
     el("modelsAdvanced").classList.toggle("hidden");
   });
+  // Load the registry once at startup so the model pickers show the friendly names from the
+  // first paint instead of raw .safetensors file names.
+  loadModelsTab();
 }
 
 // Rebuild the Defaults sub-tabs from the config the app already loaded (called once at startup).

@@ -107,19 +107,11 @@ def _migrate_legacy_settings(settings):
     ms = settings.get("model_settings", {})
     migrated = False
     for model, data in list(ms.items()):
-        if model == "chain":
-            continue
-        if isinstance(data, dict) and (
-            "t2i" not in data and "i2i" not in data and "chain" not in data
-        ):
+        if isinstance(data, dict) and "t2i" not in data and "i2i" not in data:
             preset = shared.get_preset(model)
             ms[model] = {
                 "t2i": {**preset, "denoise": 1.0},
                 "i2i": {**preset, "denoise": 0.8},
-                "chain": {
-                    "stage1": {"unet_name": model, "denoise": 1.0},
-                    "stage2": {"unet_name": model, "denoise": 0.5},
-                },
             }
             for mode in ("t2i", "i2i"):
                 for key in (
@@ -164,185 +156,6 @@ def save_model_defaults(unet_name, mode, defaults):
         settings["model_settings"][unet_name] = {}
     settings["model_settings"][unet_name][mode] = defaults
     _save_user_settings(settings)
-
-
-_CHAIN_PRESETS = {
-    "forward": {
-        "stage1": {
-            "unet_name": "z_image_turbo_bf16.safetensors",
-            "denoise": 1.0,
-            "mp": 1.54,
-            "ar": "9:16",
-            "sampler": "euler",
-            "scheduler": "simple",
-            "steps": 8,
-            "cfg": 1.0,
-            "lora1_name": "zturbo/char/K@te_20260211104109.safetensors",
-            "lora1_strength": 0.6,
-            "lora2_name": "zturbo/style/JabZ - ZIT .safetensors",
-            "lora2_strength": 0.35,
-        },
-        "stage2": {
-            "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
-            "denoise": 1.0,
-            "sampler": "euler",
-            "scheduler": "simple",
-            "steps": 25,
-            "cfg": 1.0,
-            "lora1_name": "none",
-            "lora1_strength": 0.0,
-            "lora2_name": "none",
-            "lora2_strength": 0.0,
-            "upscale": 1.0,
-        },
-    },
-    "reversed": {
-        "stage1": {
-            "unet_name": "ernie-image-turbo.safetensors",
-            "denoise": 1.0,
-            "mp": 1.54,
-            "ar": "9:16",
-            "sampler": "euler",
-            "scheduler": "simple",
-            "steps": 8,
-            "cfg": 1.0,
-            "lora1_name": "ernie/ernie-anime-v1.safetensors",
-            "lora1_strength": 0.35,
-            "lora2_name": "none",
-            "lora2_strength": 0.0,
-        },
-        "stage2": {
-            "unet_name": "z_image_turbo_bf16.safetensors",
-            "denoise": 0.5,
-            "sampler": "euler",
-            "scheduler": "simple",
-            "steps": 8,
-            "cfg": 1.0,
-            "lora1_name": "zturbo/char/K@te_20260211104109.safetensors",
-            "lora1_strength": 0.6,
-            "lora2_name": "zturbo/style/JabZ - ZIT .safetensors",
-            "lora2_strength": 0.35,
-            "upscale": 1.0,
-        },
-    },
-    "ernie_to_krea2": {
-        "stage1": {
-            "unet_name": "ernie-image-turbo.safetensors",
-            "denoise": 1.0,
-            "mp": 1.54,
-            "ar": "9:16",
-            "sampler": "euler",
-            "scheduler": "simple",
-            "steps": 8,
-            "cfg": 1.0,
-            "lora1_name": "ernie/ernie-anime-v1.safetensors",
-            "lora1_strength": 0.35,
-            "lora2_name": "none",
-            "lora2_strength": 0.0,
-        },
-        "stage2": {
-            "unet_name": "krea2_turbo_fp8_scaled.safetensors",
-            "denoise": 0.5,
-            "sampler": "euler",
-            "scheduler": "simple",
-            "steps": 8,
-            "cfg": 1.0,
-            "lora1_name": "none",
-            "lora1_strength": 0.0,
-            "lora2_name": "none",
-            "lora2_strength": 0.0,
-            "upscale": 1.0,
-        },
-    },
-    "krea2_to_ernie": {
-        "stage1": {
-            "unet_name": "krea2_turbo_fp8_scaled.safetensors",
-            "denoise": 1.0,
-            "mp": 1.54,
-            "ar": "9:16",
-            "sampler": "euler",
-            "scheduler": "simple",
-            "steps": 8,
-            "cfg": 1.0,
-            "lora1_name": "none",
-            "lora1_strength": 0.0,
-            "lora2_name": "none",
-            "lora2_strength": 0.0,
-        },
-        "stage2": {
-            "unet_name": "ernie-image-turbo.safetensors",
-            "denoise": 0.5,
-            "sampler": "euler",
-            "scheduler": "simple",
-            "steps": 8,
-            "cfg": 1.0,
-            "lora1_name": "ernie/ernie-anime-v1.safetensors",
-            "lora1_strength": 0.35,
-            "lora2_name": "none",
-            "lora2_strength": 0.0,
-            "upscale": 1.0,
-        },
-    },
-    "ernie_upscale": {
-        "stage1": {
-            "unet_name": "ernie-image-turbo.safetensors",
-            "denoise": 1.0,
-            "mp": 1.54,
-            "ar": "9:16",
-            "sampler": "euler",
-            "scheduler": "simple",
-            "steps": 8,
-            "cfg": 1.0,
-            "lora1_name": "ernie/ernie-anime-v1.safetensors",
-            "lora1_strength": 0.35,
-            "lora2_name": "none",
-            "lora2_strength": 0.0,
-        },
-        "stage2": {
-            "unet_name": "ernie-image-turbo.safetensors",
-            "denoise": 0.5,
-            "sampler": "euler",
-            "scheduler": "simple",
-            "steps": 8,
-            "cfg": 1.0,
-            "lora1_name": "ernie/ernie-anime-v1.safetensors",
-            "lora1_strength": 0.35,
-            "lora2_name": "none",
-            "lora2_strength": 0.0,
-            "upscale": 1.35,
-        },
-    },
-}
-
-
-def get_chain_defaults(direction="forward"):
-    settings = _load_user_settings()
-    settings = _migrate_legacy_settings(settings)
-    stored = settings.get("model_settings", {}).get("chain", {})
-    default = _CHAIN_PRESETS.get(direction, _CHAIN_PRESETS["forward"])
-    cand = stored.get(direction) if isinstance(stored, dict) else None
-    if isinstance(cand, dict) and isinstance(cand.get("stage1"), dict) and isinstance(cand.get("stage2"), dict):
-        return {stage: {**default.get(stage, {}), **cand.get(stage, {})} for stage in ("stage1", "stage2")}
-    return default
-
-
-def save_chain_defaults(direction, stage1, stage2):
-    stage1 = dict(stage1 or {})
-    stage2 = dict(stage2 or {})
-    if not isinstance(stage1.get("unet_name"), str) or not isinstance(stage2.get("unet_name"), str):
-        raise ValueError("chain stage1/stage2 need a unet_name")
-    settings = _load_user_settings()
-    settings = _migrate_legacy_settings(settings)
-    if "model_settings" not in settings:
-        settings["model_settings"] = {}
-    if "chain" not in settings["model_settings"]:
-        settings["model_settings"]["chain"] = {}
-    settings["model_settings"]["chain"][direction] = {
-        "stage1": stage1,
-        "stage2": stage2,
-    }
-    _save_user_settings(settings)
-
 
 def get_model_user_settings(unet_name, mode="t2i"):
     """Legacy compatibility — returns defaults for the requested mode."""
@@ -501,9 +314,7 @@ class DefaultsRequest(BaseModel):
     action: str = "load"
     unet_name: str = ""
     mode: str = "t2i"
-    direction: str = "forward"
     defaults: Dict[str, Any] = Field(default_factory=dict)
-    chain: Dict[str, Any] = Field(default_factory=dict)
 
 
 class SystemSettingsRequest(BaseModel):
@@ -614,7 +425,6 @@ def handle_config():
         "preset": preset,
         "profiles": shared.PROFILES,
         "defaults": defaults,
-        "chain": get_chain_defaults(),
         "paths": {
             "comfy_root": shared.COMFY_ROOT,
             "comfy_python": shared.COMFY_PYTHON,
@@ -1420,69 +1230,40 @@ def handle_save_settings(req: SaveSettingsRequest):
 def handle_defaults(req: DefaultsRequest):
     action = req.action
     req.mode = _norm_mode(req.mode)
+    if not req.unet_name:
+        return JSONResponse(
+            {"status": "error", "message": "unet_name is required"},
+            status_code=400,
+        )
     if action == "load":
-        if req.unet_name:
-            defaults = get_model_defaults(req.unet_name, req.mode)
-            loras = shared.get_loras_for_model(req.unet_name)
-            return {"status": "ok", "defaults": defaults, "loras": loras}
-        else:
-            chain = get_chain_defaults(req.direction)
-            loras_stage1 = shared.get_loras_for_model(chain["stage1"]["unet_name"])
-            loras_stage2 = shared.get_loras_for_model(chain["stage2"]["unet_name"])
-            return {"status": "ok", "chain": chain, "loras_stage1": loras_stage1, "loras_stage2": loras_stage2}
+        defaults = get_model_defaults(req.unet_name, req.mode)
+        loras = shared.get_loras_for_model(req.unet_name)
+        return {"status": "ok", "defaults": defaults, "loras": loras}
     elif action == "save":
-        if req.unet_name:
-            # Merge rather than replace, so a caller may post the few fields it
-            # owns (the Prompt tab auto-save sends only generation params) without
-            # wiping keys it does not know about (clip/vae written by the Defaults
-            # tab). get_model_defaults already folds in the shipped preset, so the
-            # stored entry stays a complete record either way.
-            merged = {**get_model_defaults(req.unet_name, req.mode), **req.defaults}
-            merged = {k: v for k, v in merged.items() if k in PERSISTED_DEFAULT_KEYS}
-            save_model_defaults(req.unet_name, req.mode, merged)
-            return {
-                "status": "ok",
-                "defaults": merged,
-                "message": f"Saved {req.mode} defaults for {req.unet_name}",
-            }
-        else:
-            try:
-                save_chain_defaults(
-                    req.direction,
-                    req.chain.get("stage1", {}),
-                    req.chain.get("stage2", {}),
-                )
-            except ValueError as e:
-                return JSONResponse({"status": "error", "message": str(e)}, status_code=400)
-            return {
-                "status": "ok",
-                "message": f"Saved {req.direction} chain defaults",
-            }
+        # Merge rather than replace, so a caller may post the few fields it
+        # owns (the Prompt tab auto-save sends only generation params) without
+        # wiping keys it does not know about (clip/vae written by the Defaults
+        # tab). get_model_defaults already folds in the shipped preset, so the
+        # stored entry stays a complete record either way.
+        merged = {**get_model_defaults(req.unet_name, req.mode), **req.defaults}
+        merged = {k: v for k, v in merged.items() if k in PERSISTED_DEFAULT_KEYS}
+        save_model_defaults(req.unet_name, req.mode, merged)
+        return {
+            "status": "ok",
+            "defaults": merged,
+            "message": f"Saved {req.mode} defaults for {req.unet_name}",
+        }
     elif action == "reset":
-        if req.unet_name:
-            settings = _load_user_settings()
-            if req.unet_name in settings.get("model_settings", {}):
-                if req.mode in settings["model_settings"][req.unet_name]:
-                    del settings["model_settings"][req.unet_name][req.mode]
-                if not settings["model_settings"][req.unet_name]:
-                    del settings["model_settings"][req.unet_name]
-            _save_user_settings(settings)
-            preset = shared.get_preset(req.unet_name)
-            base = {**preset, "denoise": 1.0 if req.mode == "t2i" else 0.8}
-            return {"status": "ok", "defaults": base}
-        else:
-            direction = req.direction
-            settings = _load_user_settings()
-            if "chain" in settings.get("model_settings", {}):
-                if direction in settings["model_settings"]["chain"]:
-                    del settings["model_settings"]["chain"][direction]
-                if not settings["model_settings"]["chain"]:
-                    del settings["model_settings"]["chain"]
-            _save_user_settings(settings)
-            chain = get_chain_defaults(direction)
-            return {"status": "ok", "chain": chain,
-                    "loras_stage1": shared.get_loras_for_model(chain["stage1"]["unet_name"]),
-                    "loras_stage2": shared.get_loras_for_model(chain["stage2"]["unet_name"])}
+        settings = _load_user_settings()
+        if req.unet_name in settings.get("model_settings", {}):
+            if req.mode in settings["model_settings"][req.unet_name]:
+                del settings["model_settings"][req.unet_name][req.mode]
+            if not settings["model_settings"][req.unet_name]:
+                del settings["model_settings"][req.unet_name]
+        _save_user_settings(settings)
+        preset = shared.get_preset(req.unet_name)
+        base = {**preset, "denoise": 1.0 if req.mode == "t2i" else 0.8}
+        return {"status": "ok", "defaults": base}
     else:
         return JSONResponse(
             {"status": "error", "message": f"Unknown action: {action}"},
