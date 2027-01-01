@@ -25,15 +25,15 @@
       "class_type": "HashTextClipboard",
       "inputs": {
         "use_clipboard": false,
-        "manual_text": "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n#Subject#\nEuropean woman in her late twenties, fair skin with a neutral undertone and a light matte finish, oval face with a soft rounded jaw and a rounded chin, moderately high cheekbones, straight nose with a slightly rounded tip, medium-full lips in a muted rose tone, medium-thick gently arched light brown brows, almond-shaped soft brown eyes with a green undertone and fine medium lashes, shoulder-length light brown hair, layered waves, slightly off-centre parting with side-swept bangs.\n#Outfit#\nShe is wearing a white fitted cropped tank top, medium breasts, showing cleavage \n#Pose#\nwith her arms relaxed at her sides. Natural soft key lighting on the subject only, sharp focus, highly detailed."
+        "manual_text": "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\n21 year old European woman, fair skin with a neutral undertone and a smooth matte finish, oval face with a softly defined jaw and a rounded tapered chin, moderately high cheekbones, straight refined nose with a slightly rounded tip, medium-full pink-nude lips with a defined cupid's bow, medium-thick softly arched light brown eyebrows, almond-shaped soft blue eyes with long dark lashes, shoulder-length blonde hair falling in soft loose waves from a centre parting. half-body shot, cropped at the thigh. white Crop top, high-waisted denim shorts. hands on the hips, hand facing down,  fingers visible, chin level, calm gaze. broad open smile showing teeth, eyes slightly narrowed.\n\n\n#Style#\n\nmedium breasts, Cleavage, sharp focus, highly detailed."
       }
     },
-    "4": {
+    "12": {
       "class_type": "LoraLoader",
       "inputs": {
-        "lora_name": "qwen/qwen-image-2.1-consistency.safetensors",
-        "strength_model": 1.0,
-        "strength_clip": 1.0,
+        "lora_name": "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
+        "strength_model": 0.0,
+        "strength_clip": 0.0,
         "model": [
           "1",
           0
@@ -44,20 +44,10 @@
         ]
       }
     },
-    "12": {
-      "class_type": "LoraLoader",
+    "8": {
+      "class_type": "LoadImage",
       "inputs": {
-        "lora_name": "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
-        "strength_model": 0.6,
-        "strength_clip": 0.6,
-        "model": [
-          "4",
-          0
-        ],
-        "clip": [
-          "4",
-          1
-        ]
+        "image": "i2i_input_20270101_180631_913143.png"
       }
     },
     "6": {
@@ -72,15 +62,15 @@
           0
         ],
         "negative_prompt": "",
-        "resolution": 0
-      }
-    },
-    "8": {
-      "class_type": "EmptyLatentImage",
-      "inputs": {
-        "width": 1024,
-        "height": 1536,
-        "batch_size": 1
+        "resolution": 0,
+        "vae": [
+          "3",
+          0
+        ],
+        "images.image_1": [
+          "8",
+          0
+        ]
       }
     },
     "16": {
@@ -97,7 +87,7 @@
     "9": {
       "class_type": "KSampler",
       "inputs": {
-        "seed": 42,
+        "seed": 1623771708,
         "control_after_generate": "fixed",
         "steps": 45,
         "cfg": 1.0,
@@ -117,8 +107,8 @@
           1
         ],
         "latent_image": [
-          "8",
-          0
+          "6",
+          2
         ]
       }
     },
@@ -149,9 +139,9 @@
         "modelname_string": "qwen_image_2.1_int8_convrot.safetensors",
         "sampler_name_string": "euler",
         "scheduler_string": "simple",
-        "positive": "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n#Subject#\nEuropean woman in her late twenties, fair skin with a neutral undertone and a light matte finish, oval face with a soft rounded jaw and a rounded chin, moderately high cheekbones, straight nose with a slightly rounded tip, medium-full lips in a muted rose tone, medium-thick gently arched light brown brows, almond-shaped soft brown eyes with a green undertone and fine medium lashes, shoulder-length light brown hair, layered waves, slightly off-centre parting with side-swept bangs.\n#Outfit#\nShe is wearing a white fitted cropped tank top, medium breasts, showing cleavage \n#Pose#\nwith her arms relaxed at her sides. Natural soft key lighting on the subject only, sharp focus, highly detailed.",
+        "positive": "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\n21 year old European woman, fair skin with a neutral undertone and a smooth matte finish, oval face with a softly defined jaw and a rounded tapered chin, moderately high cheekbones, straight refined nose with a slightly rounded tip, medium-full pink-nude lips with a defined cupid's bow, medium-thick softly arched light brown eyebrows, almond-shaped soft blue eyes with long dark lashes, shoulder-length blonde hair falling in soft loose waves from a centre parting. half-body shot, cropped at the thigh. white Crop top, high-waisted denim shorts. hands on the hips, hand facing down,  fingers visible, chin level, calm gaze. broad open smile showing teeth, eyes slightly narrowed.\n\n\n#Style#\n\nmedium breasts, Cleavage, sharp focus, highly detailed.",
         "negative": "",
-        "seed_value": 42,
+        "seed_value": 1623771708,
         "width": 1024,
         "height": 1536,
         "lossless_webp": true,

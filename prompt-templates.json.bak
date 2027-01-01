@@ -1,0 +1,14 @@
+{
+  "templates": [
+    {
+      "name": "felicity",
+      "prompt": "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Subject#\n\nEuropean woman in her late twenties, fair skin with a neutral undertone and a light matte finish, oval face with a soft rounded jaw and a rounded chin, moderately high cheekbones, straight nose with a slightly rounded tip, medium-full lips in a muted rose tone, medium-thick gently arched light brown brows, almond-shaped soft brown eyes with a green undertone and fine medium lashes, shoulder-length light brown hair, layered waves, slightly off-centre parting with side-swept bangs.\n\n#Outfit#\n\nShe is wearing a white fitted cropped tank top, medium breasts, showing cleavage \n\n#Pose#\n\nwith her arms relaxed at her sides. Natural soft key lighting on the subject only, sharp focus, highly detailed.",
+      "updated": 1798822436
+    },
+    {
+      "name": "standard",
+      "prompt": "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\nEuropean woman in her late twenties, fair skin with a neutral undertone and a light matte finish, oval face with a soft rounded jaw and a rounded chin, moderately high cheekbones, straight nose with a slightly rounded tip, medium-full lips in a muted rose tone, medium-thick gently arched light brown brows, almond-shaped soft brown eyes with a green undertone and fine medium lashes, shoulder-length light brown hair, layered waves, slightly off-centre parting with side-swept bangs.\n\n\n#Style#\n\nmedium breasts, Cleavage, sharp focus, highly detailed.",
+      "updated": 1798822591
+    }
+  ]
+}

@@ -1,39 +1,9 @@
 {
   "templates": [
     {
-      "name": "Anya bald",
-      "prompt": "Russian woman in her early twenties, fair porcelain skin with cool pink undertones and a soft matte finish, oval face with a soft tapered jaw and delicate rounded chin, moderately high cheekbones, straight slim nose with a rounded tip, medium-full rosy-pink lips with a defined cupid's bow, medium-thick softly arched light ash-brown eyebrows, almond hooded eyes with pale grey-blue irises in a frosty cool tone and long natural lashes, ash blonde bald head\n\na clean, high-fashion studio look with a stark white background, close-up, woman wearing Cropped tank., one hand resting lightly on the collarbone, head level, direct gaze, mascara, eye makeup, subtle lipstick, glamorous photo of cinematic photo of, 35mm photograph, film, bokeh, professional, 4k, highly detailed, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed.",
-      "updated": 1798673004
-    },
-    {
-      "name": "close-up",
-      "prompt": "a clean, high-fashion studio look with a neutral grey background and soft professional lighting, close-up, woman wearing Cropped tank., head level, direct gaze, shoulders square, mascara, eye makeup, subtle lipstick, glamorous photo of cinematic photo of, 35mm photograph, film, bokeh, professional, 4k, highly detailed, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed.",
-      "updated": 1798648133
-    },
-    {
-      "name": "Example template Background",
-      "prompt": "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Subject#\nThe subject is a European woman in her early twenties, framed in a close-up portrait with a direct gaze and her head held level. She has fair skin with neutral undertones and a smooth, even finish, an oval face with a softly defined jawline, a rounded tapered chin, and moderately high cheekbones. Her features include a straight, refined nose with a slightly rounded tip, medium-full lips in a natural rosy tone with subtle lipstick, and softly arched light brown eyebrows framing almond-shaped, slightly hooded muted soft blue eyes accented with mascara and soft eye makeup. \nHer long ash-blonde hair is worn straight and loose with a centre parting and face-framing layers. \n\n#Outfit#\nShe is wearing a white fitted cropped tank top, medium breasts, showing cleavage with her arms relaxed at her sides. Natural soft key lighting on the subject only, sharp focus, highly detailed.",
-      "updated": 1798713286
-    },
-    {
-      "name": "felicity",
-      "prompt": "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n#Subject#\nEuropean woman in her late twenties, fair skin with a neutral undertone and a light matte finish, oval face with a soft rounded jaw and a rounded chin, moderately high cheekbones, straight nose with a slightly rounded tip, medium-full lips in a muted rose tone, medium-thick gently arched light brown brows, almond-shaped soft brown eyes with a green undertone and fine medium lashes, shoulder-length light brown hair, layered waves, slightly off-centre parting with side-swept bangs.\n#Outfit#\nShe is wearing a white fitted cropped tank top, medium breasts, showing cleavage \n#Pose#\nwith her arms relaxed at her sides. Natural soft key lighting on the subject only, sharp focus, highly detailed.",
-      "updated": 1798717007
-    },
-    {
-      "name": "poppy bald",
-      "prompt": "English woman in her mid-twenties, fair skin with pink tones and a soft matte finish, oval face with softly rounded contours, gently tapered jaw and small slightly pointed chin, moderately high subtly full cheekbones, straight narrow-bridged nose with a softly rounded tip, medium-full lips with a defined cupid's bow in natural rosy pink, soft medium-thick brown eyebrows gently arched and tapered, large almond-shaped clear green eyes with pale golden flecks and medium lightly curled lashes, #brown hair with a side part in bouncy shoulder-length curls.a clean, high-fashion studio look with a neutral white background and soft professional lighting, close-up, woman wearing a white Cropped tank., head level, direct gaze, shoulders square, mascara, eye makeup, subtle lipstick, glamorous photo of cinematic photo of, 35mm photograph, film, bokeh, professional, 4k, highly detailed, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed. cleavage",
-      "updated": 1798671420
-    },
-    {
-      "name": "Siobhan",
-      "prompt": "Irish woman in her late twenties, very fair porcelain skin with a cool pink undertone and a soft matte finish, oval face with a softly rounded forehead and gently tapered jaw, small softly pointed chin, subtly high smooth cheekbones, straight nose with a narrow bridge and rounded tip, moderately full rosy-pink lips with a defined cupid's bow, light ginger-blond eyebrows soft and gently arched, almond-shaped vivid green eyes flecked with gold, pale reddish lashes, long copper-red hair in loose tangled curls with a centre parting worn down and full around the face.\n\n\na clean, high-fashion studio look with a neutral plain green background and spot light behind the subject, close-up, woman wearing Cropped tank., head level, direct gaze, shoulders square, mascara, eye makeup, subtle lipstick, glamorous photo of cinematic photo of, 35mm photograph, film, bokeh, professional, 4k, highly detailed, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed.",
-      "updated": 1798661685
-    },
-    {
-      "name": "siobhan bald",
-      "prompt": "Irish woman in her late twenties, very fair porcelain skin with a cool pink undertone and a soft matte finish, oval face with a softly rounded forehead and gently tapered jaw, small softly pointed chin, subtly high smooth cheekbones, straight nose with a narrow bridge and rounded tip, moderately full rosy-pink lips with a defined cupid's bow, light ginger-blond eyebrows soft and gently arched, almond-shaped vivid green eyes flecked with gold, pale reddish lashes, #long copper-red hair in loose tangled curls with a centre parting worn down and full around the face.a clean, high-fashion studio look with a neutral plain green background and spot light behind the subject, close-up, woman wearing Cropped tank., head level, direct gaze, shoulders square, mascara, eye makeup, subtle lipstick, glamorous photo of cinematic photo of, 35mm photograph, film, bokeh, professional, 4k, highly detailed, high fashion, luxurious, extravagant, stylish, sensual, opulent, elegance, stunning beauty, professional, high contrast, detailed.",
-      "updated": 1798665967
+      "name": "standard",
+      "prompt": "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\nEuropean woman in her late twenties, fair skin with a neutral undertone and a light matte finish, oval face with a soft rounded jaw and a rounded chin, moderately high cheekbones, straight nose with a slightly rounded tip, medium-full lips in a muted rose tone, medium-thick gently arched light brown brows, almond-shaped soft brown eyes with a green undertone and fine medium lashes, shoulder-length light brown hair, layered waves, slightly off-centre parting with side-swept bangs.\n\n\n#Style#\n\nmedium breasts, Cleavage, sharp focus, highly detailed.",
+      "updated": 1798822591
     }
   ]
 }

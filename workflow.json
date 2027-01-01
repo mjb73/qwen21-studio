@@ -1,5 +1,5 @@
 {
-  "last_node_id": 12,
+  "last_node_id": 13,
   "last_link_id": 0,
   "nodes": [
     {
@@ -75,43 +75,6 @@
       ]
     },
     {
-      "id": 4,
-      "type": "LoraLoader",
-      "pos": [
-        40,
-        440
-      ],
-      "size": [
-        320,
-        160
-      ],
-      "inputs": [
-        {
-          "name": "model",
-          "type": "MODEL"
-        },
-        {
-          "name": "clip",
-          "type": "CLIP"
-        }
-      ],
-      "outputs": [
-        {
-          "name": "MODEL",
-          "type": "MODEL"
-        },
-        {
-          "name": "CLIP",
-          "type": "CLIP"
-        }
-      ],
-      "widgets_values": [
-        "qwen/qwen-image-2.1-consistency.safetensors",
-        1.0,
-        1.0
-      ]
-    },
-    {
       "id": 12,
       "type": "LoraLoader",
       "pos": [
@@ -144,8 +107,8 @@
       ],
       "widgets_values": [
         "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
-        0.6,
-        0.6
+        0.0,
+        0.0
       ]
     },
     {
@@ -169,7 +132,7 @@
       ],
       "widgets_values": [
         false,
-        "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n#Subject#\nEuropean woman in her late twenties, fair skin with a neutral undertone and a light matte finish, oval face with a soft rounded jaw and a rounded chin, moderately high cheekbones, straight nose with a slightly rounded tip, medium-full lips in a muted rose tone, medium-thick gently arched light brown brows, almond-shaped soft brown eyes with a green undertone and fine medium lashes, shoulder-length light brown hair, layered waves, slightly off-centre parting with side-swept bangs.\n#Outfit#\nShe is wearing a white fitted cropped tank top, medium breasts, showing cleavage \n#Pose#\nwith her arms relaxed at her sides. Natural soft key lighting on the subject only, sharp focus, highly detailed."
+        "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\n21 year old European woman, fair skin with a neutral undertone and a smooth matte finish, oval face with a softly defined jaw and a rounded tapered chin, moderately high cheekbones, straight refined nose with a slightly rounded tip, medium-full pink-nude lips with a defined cupid's bow, medium-thick softly arched light brown eyebrows, almond-shaped soft blue eyes with long dark lashes, shoulder-length blonde hair falling in soft loose waves from a centre parting. half-body shot, cropped at the thigh. white Crop top, high-waisted denim shorts. hands on the hips, hand facing down,  fingers visible, chin level, calm gaze. broad open smile showing teeth, eyes slightly narrowed.\n\n\n#Style#\n\nmedium breasts, Cleavage, sharp focus, highly detailed."
       ]
     },
     {
@@ -244,7 +207,7 @@
     },
     {
       "id": 8,
-      "type": "EmptyLatentImage",
+      "type": "LoadImage",
       "pos": [
         420,
         300
@@ -256,16 +219,44 @@
       "inputs": [],
       "outputs": [
         {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "i2i_input_20270101_180631_913143.png"
+      ]
+    },
+    {
+      "id": 13,
+      "type": "VAEEncode",
+      "pos": [
+        420,
+        420
+      ],
+      "size": [
+        320,
+        80
+      ],
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE"
+        },
+        {
+          "name": "vae",
+          "type": "VAE"
+        }
+      ],
+      "outputs": [
+        {
           "name": "LATENT",
           "type": "LATENT",
           "links": []
         }
       ],
-      "widgets_values": [
-        1024,
-        1536,
-        1
-      ]
+      "widgets_values": []
     },
     {
       "id": 9,
@@ -303,7 +294,7 @@
         }
       ],
       "widgets_values": [
-        42,
+        1623771708,
         "fixed",
         45,
         1.0,
@@ -367,9 +358,9 @@
         "qwen_image_2.1_int8_convrot.safetensors",
         "euler",
         "simple",
-        "#Background#\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n#Subject#\nEuropean woman in her late twenties, fair skin with a neutral undertone and a light matte finish, oval face with a soft rounded jaw and a rounded chin, moderately high cheekbones, straight nose with a slightly rounded tip, medium-full lips in a muted rose tone, medium-thick gently arched light brown brows, almond-shaped soft brown eyes with a green undertone and fine medium lashes, shoulder-length light brown hair, layered waves, slightly off-centre parting with side-swept bangs.\n#Outfit#\nShe is wearing a white fitted cropped tank top, medium breasts, showing cleavage \n#Pose#\nwith her arms relaxed at her sides. Natural soft key lighting on the subject only, sharp focus, highly detailed.",
+        "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\n21 year old European woman, fair skin with a neutral undertone and a smooth matte finish, oval face with a softly defined jaw and a rounded tapered chin, moderately high cheekbones, straight refined nose with a slightly rounded tip, medium-full pink-nude lips with a defined cupid's bow, medium-thick softly arched light brown eyebrows, almond-shaped soft blue eyes with long dark lashes, shoulder-length blonde hair falling in soft loose waves from a centre parting. half-body shot, cropped at the thigh. white Crop top, high-waisted denim shorts. hands on the hips, hand facing down,  fingers visible, chin level, calm gaze. broad open smile showing teeth, eyes slightly narrowed.\n\n\n#Style#\n\nmedium breasts, Cleavage, sharp focus, highly detailed.",
         "",
-        42,
+        1623771708,
         1024,
         1536,
         true,
