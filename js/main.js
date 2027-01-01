@@ -1,18 +1,18 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x91";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x91";
-import * as api from "./api.js?v=x91";
-import * as ui from "./ui.js?v=x91";
-import * as generate from "./generate.js?v=x91";
-import { MAX_SEED } from "./constants.js?v=x91";
-import { initQwenTemplates } from "./qwen-templates.js?v=x91";
-import { setOutputMode } from "./animation.js?v=x91";
-import * as cropper from "./cropper.js?v=x91";
-import * as defaults from "./defaults.js?v=x91";
-import * as models from "./models.js?v=x91";
-import * as postprocess from "./postprocess.js?v=x91";
-import { initBridge, sendRender } from "./bridge.js?v=x91";
+import * as state from "./state-v2.js?v=x92";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x92";
+import * as api from "./api.js?v=x92";
+import * as ui from "./ui.js?v=x92";
+import * as generate from "./generate.js?v=x92";
+import { MAX_SEED } from "./constants.js?v=x92";
+import { initQwenTemplates } from "./qwen-templates.js?v=x92";
+import { setOutputMode } from "./animation.js?v=x92";
+import * as cropper from "./cropper.js?v=x92";
+import * as defaults from "./defaults.js?v=x92";
+import * as models from "./models.js?v=x92";
+import * as postprocess from "./postprocess.js?v=x92";
+import { initBridge, sendRender } from "./bridge.js?v=x92";
 import { initAdjustments } from "./adjustments.js?v=x66";
 
 /**
@@ -597,13 +597,28 @@ function dragCarriesPcLayer(dt) {
   const types = Array.from((dt && dt.types) || []);
   return types.includes("application/x-photocraft-layer");
 }
+// Is the pointer over the image area of the form (upload field, previews)?
+function overImageArea(e) {
+  return !!(e.target && e.target.closest &&
+    e.target.closest("#inputImageWrap, #imagePreviews, #image1PreviewRow, #refStrip"));
+}
+// PhotoCraft's own window drags a layer with types we do not control (or none we can read), so
+// inside the panel any drag over the image area is accepted and the drop falls back to the layer
+// selected in PhotoCraft.
+function dragAccepted(e) {
+  const dt = e.dataTransfer;
+  const types = Array.from((dt && dt.types) || []);
+  if (!types.length && !dragCarriesImageFile(dt)) return false;
+  if (dragCarriesPcLayer(dt) || dragCarriesImageFile(dt)) return true;
+  return EMBEDDED && overImageArea(e);
+}
 document.addEventListener("dragenter", (e) => {
-  if (!dragCarriesImageFile(e.dataTransfer) && !dragCarriesPcLayer(e.dataTransfer)) return;
+  if (!dragAccepted(e)) return;
   e.preventDefault();
   document.body.classList.add("image-drop");
 });
 document.addEventListener("dragover", (e) => {
-  if (!dragCarriesImageFile(e.dataTransfer) && !dragCarriesPcLayer(e.dataTransfer)) return;
+  if (!dragAccepted(e)) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = "copy";
   document.body.classList.add("image-drop");
@@ -658,16 +673,22 @@ document.addEventListener("drop", (e) => {
     const raw = e.dataTransfer && e.dataTransfer.getData("application/x-photocraft-layer");
     if (raw) layer = JSON.parse(raw);
   } catch (err) { layer = null; }
-  if (layer) {
+  // A layer dropped on the image 1 thumbnail replaces image 1; dropped anywhere else in the
+  // image area it is added as the next reference (image 2, image 3 …) when image 1 is set.
+  const ontoThumb = !!(e.target && e.target.closest && e.target.closest("#image1PreviewRow"));
+  if (layer) { e.preventDefault(); loadPcLayer(layer, { ontoImage1: ontoThumb }); return; }
+  const files = droppedImageFiles(e.dataTransfer);
+  if (!files.length) {
+    if (!EMBEDDED || !overImageArea(e)) return;
     e.preventDefault();
-    // A layer dropped on the image 1 thumbnail replaces image 1; dropped anywhere else in the
-    // image area it is added as the next reference (image 2, image 3 …) when image 1 is set.
-    const ontoThumb = !!(e.target && e.target.closest && e.target.closest("#image1PreviewRow"));
-    loadPcLayer(layer, { ontoImage1: ontoThumb });
+    // No picture and no layer id in the drag: PhotoCraft's own layer drags carry nothing we can
+    // read, so take what the drag names as a layer if it matches one, else the selected layer.
+    let text = "";
+    try { text = (e.dataTransfer.getData("text/plain") || "").trim(); } catch (err) { text = ""; }
+    const named = text && pcLayers.find(l => (l.name || "").toLowerCase() === text.toLowerCase());
+    loadPcLayer(named || { id: "@active", name: "active layer" }, { ontoImage1: ontoThumb });
     return;
   }
-  const files = droppedImageFiles(e.dataTransfer);
-  if (!files.length) return;
   e.preventDefault();
   // Several pictures dropped at once: the first takes the free slot (image 1, or image 2 … when
   // image 1 is already set), each next one the slot after it.
