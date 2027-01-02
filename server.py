@@ -137,49 +137,97 @@ def _norm_mode(mode) -> str:
 
 # ── Model variants ────────────────────────────────────────────────
 # A variant is a named set of default overrides (steps, cfg, LoRAs, sampler …) attached to a
-# model: "Qwen-Image 2.1 (realism)", "Qwen-Image 2.1 (cartoon)". Stored under
-# user_settings["variants"][unet] = [{"id", "name", ...fields}]. A variant layers on top of the
-# model's own defaults; anything it does not set falls back to the model.
+# model: "Qwen-Image 2.1 (realism)", "Qwen-Image 2.1 (cartoon)". ONE variant covers both modes —
+# user_settings["variants"][unet] = [{"id", "name", "t2i": {...}, "i2i": {...}}] — because the right
+# numbers differ per mode (I2I normally runs its own denoise). A variant's block layers on top of
+# the model's own defaults for that mode; anything it does not set falls back to the model.
+def _norm_variant(v):
+    """{id, name, t2i: {...}, i2i: {...}}. A legacy flat variant (pre per-mode) applies to both."""
+    v = dict(v or {})
+    out = {"id": v.get("id"), "name": v.get("name")}
+    flat = {k: val for k, val in v.items() if k in PERSISTED_DEFAULT_KEYS}
+    for mode in ("t2i", "i2i"):
+        block = v.get(mode)
+        if isinstance(block, dict):
+            out[mode] = {k: val for k, val in block.items() if k in PERSISTED_DEFAULT_KEYS}
+        elif flat:
+            out[mode] = dict(flat)
+        else:
+            out[mode] = {}
+    return out
+
+
 def get_variants(unet_name):
     settings = _load_user_settings()
-    return [dict(v) for v in settings.get("variants", {}).get(unet_name, [])]
+    return [_norm_variant(v) for v in settings.get("variants", {}).get(unet_name, [])]
 
 
 def get_all_variants():
     settings = _load_user_settings()
-    return {u: [dict(v) for v in lst] for u, lst in settings.get("variants", {}).items()}
+    return {u: [_norm_variant(v) for v in lst] for u, lst in settings.get("variants", {}).items()}
 
 
 def _variant_fields(fields):
     return {k: v for k, v in dict(fields or {}).items() if k in PERSISTED_DEFAULT_KEYS}
 
 
-def save_variant(unet_name, name, defaults, variant_id=""):
+def _variant_list_for_write(settings, unet_name):
+    """The model's variant list, migrated to the per-mode shape, ready to write back."""
+    raw = settings.setdefault("variants", {}).setdefault(unet_name, [])
+    variants = [_norm_variant(v) for v in raw]
+    settings["variants"][unet_name] = variants
+    return variants
+
+
+def save_variant(unet_name, name, defaults, variant_id="", mode="t2i"):
+    """Update one variant's block for `mode`.
+
+    With no variant_id this is a create — except that a name already in use (case-insensitive)
+    overwrites that variant's block for `mode` instead of making a duplicate. A brand-new variant
+    has the edited mode taken from `defaults` and the other mode seeded from the model's own
+    defaults, so it covers both modes from the start.
+    """
+    mode = _norm_mode(mode)
+    other = "i2i" if mode == "t2i" else "t2i"
     settings = _load_user_settings()
-    variants = settings.setdefault("variants", {}).setdefault(unet_name, [])
+    variants = _variant_list_for_write(settings, unet_name)
     fields = _variant_fields(defaults)
     if variant_id:
         for v in variants:
             if v.get("id") == variant_id:
                 if name:
                     v["name"] = name
-                v.update(fields)
+                v.setdefault(mode, {}).update(fields)
                 _save_user_settings(settings)
                 return dict(v)
         return None
-    v = {"id": uuid.uuid4().hex[:8], "name": name or "Variant", **fields}
+    wanted = (name or "").strip().lower()
+    if wanted:
+        for v in variants:
+            if str(v.get("name") or "").strip().lower() == wanted:
+                v.setdefault(mode, {}).update(fields)
+                _save_user_settings(settings)
+                return dict(v)
+    v = {"id": uuid.uuid4().hex[:8], "name": name or "Variant", "t2i": {}, "i2i": {}}
+    v[mode] = {**_variant_fields(get_model_defaults(unet_name, mode)), **fields}
+    # One variant is ONE recipe for both modes: the other mode starts from the same parameters
+    # just saved. Seeding it from the model's other-mode defaults gave a T2I-made variant an I2I
+    # block of mp 0 / ar 1:1 / 45 steps, so flipping to I2I silently changed every number (and
+    # mp 0 tripped the API's mp >= 0.05 check).
+    v[other] = dict(v[mode])
     variants.append(v)
     _save_user_settings(settings)
     return dict(v)
 
 
-def clear_variant_fields(unet_name, variant_id):
+def clear_variant_fields(unet_name, variant_id, mode="t2i"):
+    """Reset one mode's block of a variant back to the model's defaults (the other mode stays)."""
+    mode = _norm_mode(mode)
     settings = _load_user_settings()
-    for v in settings.get("variants", {}).get(unet_name, []):
+    variants = _variant_list_for_write(settings, unet_name)
+    for v in variants:
         if v.get("id") == variant_id:
-            for k in list(v.keys()):
-                if k not in ("id", "name"):
-                    del v[k]
+            v[mode] = {}
             _save_user_settings(settings)
             return True
     return False
@@ -211,7 +259,7 @@ def get_model_defaults(unet_name, mode="t2i", variant_id=""):
     if variant_id:
         variant = next((v for v in get_variants(unet_name) if v.get("id") == variant_id), None)
         if variant:
-            result.update(_variant_fields(variant))
+            result.update(_variant_fields(variant.get(mode) or {}))
     return result
 
 
@@ -344,7 +392,9 @@ class GenerateRequest(BaseModel):
     # Extra references (image_2 .. image_N) for the Qwen-Image 2.1 multi-image edit.
     reference_images: Optional[List[str]] = None
     dimension_mode: str = "Direct"
-    mp: float = Field(1.54, ge=0.05, le=16.0)
+    # mp 0 is the stored "no resize" sentinel (the I2I defaults carry it): 0 is accepted and
+    # resolved below to the I2I source's own size, so it never 422s or computes a 0-px canvas.
+    mp: float = Field(1.54, ge=0.0, le=16.0)
     ar: str = "9:16"
     width: int = Field(832, ge=64, le=8192)
     height: int = Field(1664, ge=64, le=8192)
@@ -393,6 +443,7 @@ class VariantsRequest(BaseModel):
     unet_name: str = ""
     id: str = ""
     name: str = ""
+    mode: str = "t2i"
     defaults: Dict[str, Any] = Field(default_factory=dict)
 
 
@@ -857,8 +908,28 @@ async def handle_generate(req: GenerateRequest):
     ar_str = req.ar
 
     if dimension_mode == "MP + AR":
-        ar = shared.parse_aspect_ratio(ar_str)
-        width, height = shared.calc_dimensions(mp, ar)
+        if mp <= 0:
+            # mp 0 = "no resize": an I2I edit keeps its source's own pixels; a T2I job falls
+            # back to the house default. calc_dimensions(0, …) would otherwise yield 0×0.
+            _src = None
+            if generation_mode == "I2I" and input_image_filename:
+                try:
+                    _Image = shared._pil()
+                    if _Image is not None:
+                        with _Image.open(os.path.join(shared.COMFY_INPUT_DIR, input_image_filename)) as _im:
+                            _src = _im.size
+                except Exception:
+                    _src = None
+            if _src:
+                width, height = _src
+                mp = round((_src[0] * _src[1]) / 1e6, 3)
+            else:
+                mp = 1.54
+                ar = shared.parse_aspect_ratio(ar_str)
+                width, height = shared.calc_dimensions(mp, ar)
+        else:
+            ar = shared.parse_aspect_ratio(ar_str)
+            width, height = shared.calc_dimensions(mp, ar)
     else:
         width = req.width
         height = req.height
@@ -1324,7 +1395,7 @@ def handle_defaults(req: DefaultsRequest):
         merged = {**get_model_defaults(req.unet_name, req.mode, req.variant_id), **req.defaults}
         merged = {k: v for k, v in merged.items() if k in PERSISTED_DEFAULT_KEYS}
         if req.variant_id:
-            saved = save_variant(req.unet_name, "", merged, req.variant_id)
+            saved = save_variant(req.unet_name, "", merged, req.variant_id, req.mode)
             if not saved:
                 return JSONResponse(
                     {"status": "error", "message": "No such variant"}, status_code=404
@@ -1332,7 +1403,7 @@ def handle_defaults(req: DefaultsRequest):
             return {
                 "status": "ok",
                 "defaults": merged,
-                "message": f"Saved variant {saved['name']}",
+                "message": f"Saved variant {saved['name']} ({req.mode.upper()})",
             }
         # Merge rather than replace, so a caller may post the few fields it
         # owns (the Prompt tab auto-save sends only generation params) without
@@ -1347,8 +1418,8 @@ def handle_defaults(req: DefaultsRequest):
         }
     elif action == "reset":
         if req.variant_id:
-            clear_variant_fields(req.unet_name, req.variant_id)
-            return {"status": "ok", "defaults": get_model_defaults(req.unet_name, req.mode)}
+            clear_variant_fields(req.unet_name, req.variant_id, req.mode)
+            return {"status": "ok", "defaults": get_model_defaults(req.unet_name, req.mode, req.variant_id)}
         settings = _load_user_settings()
         if req.unet_name in settings.get("model_settings", {}):
             if req.mode in settings["model_settings"][req.unet_name]:
@@ -1380,11 +1451,15 @@ def handle_variants_save(req: VariantsRequest):
             return JSONResponse({"status": "error", "message": "unet_name is required"}, status_code=400)
         if not req.id and not req.name.strip():
             return JSONResponse({"status": "error", "message": "A variant needs a name"}, status_code=400)
-        saved = save_variant(req.unet_name, req.name.strip(), req.defaults, req.id)
+        mode = _norm_mode(req.mode)
+        before = {v.get("id") for v in get_variants(req.unet_name)}
+        saved = save_variant(req.unet_name, req.name.strip(), req.defaults, req.id, mode)
         if not saved:
             return JSONResponse({"status": "error", "message": "No such variant"}, status_code=404)
+        # No id + an id that already existed = a name match overwrote that variant.
+        verb = "Saved" if req.id else ("Overwrote" if saved.get("id") in before else "Created")
         return {"status": "ok", "variant": saved, "variants": get_variants(req.unet_name),
-                "message": f"Saved variant {saved['name']}"}
+                "message": f"{verb} variant {saved['name']} ({mode.upper()})"}
     if req.action == "delete":
         ok = delete_variant(req.unet_name, req.id)
         if not ok:

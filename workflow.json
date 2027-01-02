@@ -75,6 +75,43 @@
       ]
     },
     {
+      "id": 4,
+      "type": "LoraLoader",
+      "pos": [
+        40,
+        440
+      ],
+      "size": [
+        320,
+        160
+      ],
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL"
+        },
+        {
+          "name": "clip",
+          "type": "CLIP"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL"
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP"
+        }
+      ],
+      "widgets_values": [
+        "qwen/Qwen-Image-2.1-viggle-turbo-4step-lora-r64.safetensors",
+        1.0,
+        1.0
+      ]
+    },
+    {
       "id": 12,
       "type": "LoraLoader",
       "pos": [
@@ -107,8 +144,8 @@
       ],
       "widgets_values": [
         "qwen/ComicSketch02_CE_QWEN_AIT3k.safetensors",
-        0.0,
-        0.0
+        0.6,
+        0.6
       ]
     },
     {
@@ -132,7 +169,7 @@
       ],
       "widgets_values": [
         false,
-        "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\n21 year old European woman, fair skin with a neutral undertone and a smooth matte finish, oval face with a softly defined jaw and a rounded tapered chin, moderately high cheekbones, straight refined nose with a slightly rounded tip, medium-full pink-nude lips with a defined cupid's bow, medium-thick softly arched light brown eyebrows, almond-shaped soft blue eyes with long dark lashes, shoulder-length blonde hair falling in soft loose waves from a centre parting. half-body shot, cropped at the thigh. white Crop top, high-waisted denim shorts. hands on the hips, hand facing down,  fingers visible, chin level, calm gaze. broad open smile showing teeth, eyes slightly narrowed.\n\n\n#Style#\n\nmedium breasts, Cleavage, sharp focus, highly detailed."
+        "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\nDutch woman 21 years old, fair porcelain skin with cool pink undertones and a clean matte finish, oval face with a softly tapered jaw and small rounded chin, moderately high cheekbones, straight refined nose with a softly rounded tip, full rosy lips with a defined cupid's bow, medium-thick brown eyebrows gently arched, almond hooded eyes with clear light blue irises of cool Nordic tone and long dark lashes, pale ash-blonde hair worn long, straight and glassy with a centre parting falling smoothly past the shoulders. full-body shot, whole figure in frame. A sophisticated outfit comprising a deep midnight blue (#1a2a40) velvet blazer with slim lapels over a pale grey (#a1979b) silk slip top, matching midnight blue (#1a2a40) slim-fit ankle trousers, midnight blue (#1a2a40) pointed-toe high-heel pumps, and a small rigid rectangular framed clutch in metallic silver (#c0c0c0). deep side-step stance, upper body twisted slightly toward the camera, hands resting lightly on the outer thighs, neutral resting face, relaxed facial muscles, lips closed, steady forward-facing eye contact.\n#Style#\n\ndigital art style, gta comic book, medium breasts, cleavage"
       ]
     },
     {
@@ -225,7 +262,7 @@
         }
       ],
       "widgets_values": [
-        "i2i_input_20270101_180631_913143.png"
+        "i2i_input_20270102_000527_142243.png"
       ]
     },
     {
@@ -294,9 +331,9 @@
         }
       ],
       "widgets_values": [
-        1623771708,
+        1134914919,
         "fixed",
-        45,
+        4,
         1.0,
         "euler",
         "simple",
@@ -351,16 +388,16 @@
       ],
       "outputs": [],
       "widgets_values": [
-        "20270101_BackgroundPlace-the-subject-directly-in-",
+        "20270102_BackgroundPlace-the-subject-directly-in-",
         "png",
-        45,
+        4,
         1.0,
         "qwen_image_2.1_int8_convrot.safetensors",
         "euler",
         "simple",
-        "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\n21 year old European woman, fair skin with a neutral undertone and a smooth matte finish, oval face with a softly defined jaw and a rounded tapered chin, moderately high cheekbones, straight refined nose with a slightly rounded tip, medium-full pink-nude lips with a defined cupid's bow, medium-thick softly arched light brown eyebrows, almond-shaped soft blue eyes with long dark lashes, shoulder-length blonde hair falling in soft loose waves from a centre parting. half-body shot, cropped at the thigh. white Crop top, high-waisted denim shorts. hands on the hips, hand facing down,  fingers visible, chin level, calm gaze. broad open smile showing teeth, eyes slightly narrowed.\n\n\n#Style#\n\nmedium breasts, Cleavage, sharp focus, highly detailed.",
+        "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\nDutch woman 21 years old, fair porcelain skin with cool pink undertones and a clean matte finish, oval face with a softly tapered jaw and small rounded chin, moderately high cheekbones, straight refined nose with a softly rounded tip, full rosy lips with a defined cupid's bow, medium-thick brown eyebrows gently arched, almond hooded eyes with clear light blue irises of cool Nordic tone and long dark lashes, pale ash-blonde hair worn long, straight and glassy with a centre parting falling smoothly past the shoulders. full-body shot, whole figure in frame. A sophisticated outfit comprising a deep midnight blue (#1a2a40) velvet blazer with slim lapels over a pale grey (#a1979b) silk slip top, matching midnight blue (#1a2a40) slim-fit ankle trousers, midnight blue (#1a2a40) pointed-toe high-heel pumps, and a small rigid rectangular framed clutch in metallic silver (#c0c0c0). deep side-step stance, upper body twisted slightly toward the camera, hands resting lightly on the outer thighs, neutral resting face, relaxed facial muscles, lips closed, steady forward-facing eye contact.\n#Style#\n\ndigital art style, gta comic book, medium breasts, cleavage",
         "",
-        1623771708,
+        1134914919,
         1024,
         1536,
         true,

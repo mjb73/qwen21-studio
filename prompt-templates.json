@@ -1,6 +1,11 @@
 {
   "templates": [
     {
+      "name": "Comic",
+      "prompt": "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\nEuropean woman in her early twenties, very fair porcelain skin with a cool pink undertone and a soft matte finish, oval face with a slender tapered jaw and a delicate rounded chin, subtly high cheekbones, straight refined nose with a slightly rounded tip, medium-full pink lips with a defined cupid's bow, softly arched brows, almond-shaped pale blue-grey eyes with medium dark lashes, shoulder-length platinum blonde hair, wavy and voluminous, side parting with curtain bangs and face-framing curls. half-body shot, cropped at the thigh. A structured midnight navy (#1a2b45) tailored blazer worn over a pewter (#a698a8) satin camisole, tucked into a matching navy (#1a2b45) high-waisted pencil mini skirt with subtle piping details. arms relaxed, shoulders dropped, head tipped back a little, eyes half closed, pensive, thoughtful, eyes gazing slightly upward and off-camera, relaxed brow, softly pressed lips.\n\n#Style#\n\ndigital art style, gta comic book, medium breasts, cleavage",
+      "updated": 1798846884
+    },
+    {
       "name": "standard",
       "prompt": "#Background#\n\nPlace the subject directly in front of <image 1>, keeping <image 1> completely unchanged as the exact, unmodified background with its original color, radial gradient, and soft center glow intact. Do not recolor, relight, add grain to, or alter <image 1> in any way.\n\n#Persona, Outfit, Pose, Expression#\n\nEuropean woman in her late twenties, fair skin with a neutral undertone and a light matte finish, oval face with a soft rounded jaw and a rounded chin, moderately high cheekbones, straight nose with a slightly rounded tip, medium-full lips in a muted rose tone, medium-thick gently arched light brown brows, almond-shaped soft brown eyes with a green undertone and fine medium lashes, shoulder-length light brown hair, layered waves, slightly off-centre parting with side-swept bangs.\n\n\n#Style#\n\nmedium breasts, Cleavage, sharp focus, highly detailed.",
       "updated": 1798822591

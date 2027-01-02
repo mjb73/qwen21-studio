@@ -1,8 +1,8 @@
 /* dimensions.js — aspect ratio parsing, dimension calculation, I2I dimension updates */
 
-import * as state from "./state-v2.js?v=x99";
-import { mutableState } from "./state-v2.js?v=x99";
-import { calcDimensionsApi } from "./api.js?v=x99";
+import * as state from "./state-v2.js?v=x103";
+import { mutableState } from "./state-v2.js?v=x103";
+import { calcDimensionsApi } from "./api.js?v=x103";
 
 export function parseAspectRatio(arStr) {
   arStr = (arStr || "").trim();
@@ -80,9 +80,12 @@ export function i2iAspectMatchesSource(arStr) {
 
 export function updateI2IDimensions() {
   if (!mutableState.detectedImageAR || state.generationMode.value !== "I2I") return;
-  const mp = parseFloat(state.mpInput.value) || 1.0;
   const srcSize = mutableState.sourceImageSize;
   const srcMP = srcSize ? (srcSize[0] * srcSize[1]) / 1e6 : 0;
+  // mp 0 is the stored "no resize" sentinel: use the source's own megapixels (never 0,
+  // which calcDimensions would floor to 64×64 and the API rejects on submit).
+  const parsedMP = parseFloat(state.mpInput.value);
+  const mp = parsedMP > 0 ? parsedMP : (srcMP > 0 ? srcMP : 1.0);
   // The I2I canvas follows the aspect-ratio field, not the source: a source at its own
   // megapixel count AND its own ratio renders at its own pixels (Direct); any other ratio
   // or size is MP + chosen AR (the server centre-crops the input to that ratio, never squashes).

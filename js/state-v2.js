@@ -235,7 +235,14 @@ export const promptSingleControls = document.getElementById("promptSingleControl
 
 // Per-mode model settings: the same unet has different presets/user settings in T2I and I2I
 // (denoise 1.0 vs 0.8, LoRAs …), so the cache must be keyed by both.
-export const msKey = (unet, mode) => `${unet}|${mode === "i2i" || mode === "I2I" ? "i2i" : "t2i"}`;
+// The variant id is part of the key: a variant's block and the base model's block for the same
+// mode are different settings, and sharing one cache slot let the background preload's base
+// values (or another variant's) be painted as the picked variant's.
+export const msKey = (unet, mode, variantId) => {
+  const m = mode === "i2i" || mode === "I2I" ? "i2i" : "t2i";
+  const v = variantId !== undefined ? variantId : currentVariantId();
+  return `${unet}|${m}${v ? "|" + v : ""}`;
+};
 export function getModelData(unet, mode) {
   const key = mode !== undefined ? msKey(unet, mode)
     : msKey(unet, (typeof document !== "undefined" && document.getElementById("generationMode")?.value === "I2I") ? "i2i" : "t2i");

@@ -1,19 +1,19 @@
 /* main.js — event listeners, initialization, wiring everything together */
 
-import * as state from "./state-v2.js?v=x99";
-import { mutableState, msKey, getModelData } from "./state-v2.js?v=x99";
-import * as api from "./api.js?v=x99";
-import * as ui from "./ui.js?v=x99";
-import * as generate from "./generate.js?v=x99";
-import { MAX_SEED } from "./constants.js?v=x99";
-import { initQwenTemplates } from "./qwen-templates.js?v=x99";
-import { setOutputMode } from "./animation.js?v=x99";
-import * as cropper from "./cropper.js?v=x99";
-import * as defaults from "./defaults.js?v=x99";
-import * as models from "./models.js?v=x99";
-import * as postprocess from "./postprocess.js?v=x99";
-import { initBridge, sendRender } from "./bridge.js?v=x99";
-import { initAdjustments } from "./adjustments.js?v=x99";
+import * as state from "./state-v2.js?v=x103";
+import { mutableState, msKey, getModelData } from "./state-v2.js?v=x103";
+import * as api from "./api.js?v=x103";
+import * as ui from "./ui.js?v=x103";
+import * as generate from "./generate.js?v=x103";
+import { MAX_SEED } from "./constants.js?v=x103";
+import { initQwenTemplates } from "./qwen-templates.js?v=x103";
+import { setOutputMode } from "./animation.js?v=x103";
+import * as cropper from "./cropper.js?v=x103";
+import * as defaults from "./defaults.js?v=x103";
+import * as models from "./models.js?v=x103";
+import * as postprocess from "./postprocess.js?v=x103";
+import { initBridge, sendRender } from "./bridge.js?v=x103";
+import { initAdjustments } from "./adjustments.js?v=x103";
 
 /**
  * A finite number from a field, or the fallback.
@@ -158,9 +158,10 @@ api.fetchVariants()
     if (mutableState.config?.unet_models) {
       mutableState.config.unet_models.forEach(unet => {
         ["t2i", "i2i"].forEach(mode => {
-          api.fetchModels(unet, mode)
+          // Base model only (no variant) — stored under its own key.
+          api.fetchModels(unet, mode, "")
             .then(d => {
-              if (d.status === "ok") mutableState.modelUserSettings[msKey(unet, mode)] = d;
+              if (d.status === "ok") mutableState.modelUserSettings[msKey(unet, mode, "")] = d;
             })
             .catch(() => {}); // background, non-critical
         });
@@ -302,6 +303,9 @@ function openEmbedSettings() {
   overlay.hidden = false;
   showSettingsPane("defaults");
   notifySettingsOpen(true);
+  // The Defaults editor opens on the mode the next render will use (I2I work -> I2I defaults),
+  // so "Save Defaults" can never write the T2I set while the user is looking at I2I numbers.
+  try { defaults.syncModeToGeneration(); } catch (e) {}
   try { defaults.loadDefaultsTab(); } catch (e) {}
   try { models.loadModelsTab(); } catch (e) {}
 }
@@ -466,7 +470,7 @@ state.tabBtns.forEach(btn => {
   btn.addEventListener("click", () => {
     const tab = btn.dataset.tab;
     ui.switchTab(tab);
-    if (tab === "defaults") defaults.loadDefaultsTab();
+    if (tab === "defaults") { defaults.syncModeToGeneration(); defaults.loadDefaultsTab(); }
     if (tab === "models") models.loadModelsTab();
   });
 });
@@ -485,6 +489,30 @@ state.generationMode.addEventListener("change", () => {
 
   // Populate prompt tab fields with defaults for the selected mode
   ui.applyPromptDefaultsForMode(mode);
+  // ...then fetch the picked model + variant for THIS mode: the cached block may be the base
+  // model's (background preload) or belong to another variant, and switching T2I -> I2I never
+  // re-read the variant's I2I block before this.
+  {
+    const unet = state.unetName.value;
+    const modeKey = mode === "I2I" ? "i2i" : "t2i";
+    ui.setAutosaveSuspended(true);
+    api.fetchModels(unet, modeKey, state.currentVariantId())
+      .then(data => {
+        if (data.status !== "ok") return;
+        mutableState.modelUserSettings[msKey(unet, modeKey)] = data;
+        ui.fillLoras(data.loras || ["none"]);
+        ui.applyPromptDefaultsFromModel(unet, modeKey);
+        return ui.applyPreset(unet).then(() => { updateGenSetupSummary(); });
+      })
+      .catch(() => {})
+      .finally(() => ui.setAutosaveSuspended(false));
+  }
+  // Keep the Defaults editor on the same mode (if the sheet is open, its form is re-read for it).
+  try {
+    const was = state.defaultsMode.value;
+    defaults.syncModeToGeneration();
+    if (state.defaultsMode.value !== was) defaults.loadDefaultsTab();
+  } catch (e) {}
   // A mode switch can bring its model preset with it (clip type included), so the button's
   // condition is re-read rather than assumed unchanged.
   updateModelDependentUi();
@@ -721,6 +749,13 @@ document.addEventListener("drop", (e) => {
 });
 // The PhotoCraft AI panel forwards a file dropped on its own chrome (topbar, tabs) while the
 // Generate tab is showing: the drop happens outside the iframe, so it arrives here as a message.
+// The panel's own chrome reports when a drag is over it, so this frame drops its overlay instead
+// of leaving it stuck behind a drop that lands outside the frame.
+window.addEventListener("message", (ev) => {
+  const d = ev.data;
+  if (!d || d.type !== "photocraft-ai-panel-drag" || ev.source !== window.parent) return;
+  document.body.classList.remove("image-drop");
+});
 window.addEventListener("message", (ev) => {
   const d = ev.data;
   if (!d || d.type !== "photocraft-ai-image-file" || !d.file) return;
@@ -917,7 +952,7 @@ state.btnGenerate.addEventListener("click", async () => {
   let modelData = mutableState.modelUserSettings[msKey(unet, _genModeKey)];
   if (!modelData || !modelData.preset) {
     try {
-      modelData = await api.fetchModels(unet, _genModeKey);
+      modelData = await api.fetchModels(unet, _genModeKey, state.currentVariantId());
       if (modelData.status === "ok") mutableState.modelUserSettings[msKey(unet, _genModeKey)] = modelData;
     } catch (e) {
       console.warn("[Generate] Could not fetch model defaults:", e);
@@ -956,8 +991,14 @@ state.btnGenerate.addEventListener("click", async () => {
   };
 
   // Resolve dimensions from the visible prompt-tab inputs
+  // A stored mp of 0 means "no resize" (the I2I default carries mp: 0). The API rejects
+  // mp < 0.05 with a 422 on /api/generate, and calcDimensions(0) would floor the canvas to
+  // 64×64 — so resolve 0 here: the source's own megapixels in I2I, the house 1.54 in T2I.
+  const srcSize = mutableState.sourceImageSize;
+  const srcMP = srcSize ? (srcSize[0] * srcSize[1]) / 1e6 : 0;
+  const rawMP = num(state.mpInput.value, 1.54);
   if (mode === "T2I") {
-    const mp = num(state.mpInput.value, 1.54);
+    const mp = rawMP > 0 ? rawMP : 1.54;
     const ar = state.arInput.value || "9:16";
     snapshot.dimension_mode = "MP + AR";
     snapshot.mp = mp;
@@ -965,8 +1006,9 @@ state.btnGenerate.addEventListener("click", async () => {
     const arVal = ui.parseAspectRatio(ar);
     [snapshot.width, snapshot.height] = ui.calcDimensions(mp, arVal);
   } else if (mode === "I2I") {
+    const mp = rawMP > 0 ? rawMP : (srcMP > 0 ? srcMP : 1.54);
     snapshot.dimension_mode = "MP + AR";
-    snapshot.mp = num(state.mpInput.value, 1.54);
+    snapshot.mp = mp;
     // The canvas follows the aspect-ratio field (defaults to the source's own ratio, editable).
     // Parse the exact field, not a rounded "9:16" label: calcDimensions floors to multiples of 64.
     snapshot.ar = state.arInput.value || "9:16";
@@ -976,8 +1018,6 @@ state.btnGenerate.addEventListener("click", async () => {
     // ("Direct" — "MP + AR" would floor it to multiples of 64 and a delivered layer would leave
     // a strip of the picture underneath showing). Any other ratio/size is MP + chosen AR; the
     // server centre-crops the input to that ratio.
-    const srcSize = mutableState.sourceImageSize;
-    const srcMP = srcSize ? (srcSize[0] * srcSize[1]) / 1e6 : 0;
     const sameAR = ui.i2iAspectMatchesSource && ui.i2iAspectMatchesSource(snapshot.ar);
     if (srcSize && sameAR && Math.abs(snapshot.mp - srcMP) / srcMP < 0.02) {
       snapshot.dimension_mode = "Direct";

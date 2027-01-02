@@ -1,9 +1,9 @@
 /* defaults.js — defaults tab logic (model picker, variants, save/reset) */
 
-import * as state from "./state-v2.js?v=x99";
-import { mutableState } from "./state-v2.js?v=x99";
-import { fetchDefaults, fetchVariants, saveVariant } from "./api.js?v=x99";
-import { showToast, fillSelect } from "./ui.js?v=x99";
+import * as state from "./state-v2.js?v=x103";
+import { mutableState } from "./state-v2.js?v=x103";
+import { fetchDefaults, fetchVariants, saveVariant } from "./api.js?v=x103";
+import { showToast, fillSelect } from "./ui.js?v=x103";
 
 export function getActiveDefaultsModel() {
   const sel = document.getElementById("defaultsModelTabs");
@@ -38,25 +38,27 @@ function renderVariantOptions(model, keep) {
 function fillFormFromDefaults(data) {
   if (!data || data.status !== "ok" || !data.defaults) return;
   const d = data.defaults;
+  // `??` not `||`: a stored 0 (an I2I megapixel count of 0 means "no resize") is a real value —
+  // `|| 1.54` silently replaced it and the next Save wrote the fallback over it.
   const lorasList = (data.loras && data.loras.length > 0) ? data.loras : ["none"];
   fillSelect(state.defaultsLora1Name, lorasList);
   fillSelect(state.defaultsLora2Name, lorasList);
-  state.defaultsSampler.value = d.sampler || "euler";
-  state.defaultsScheduler.value = d.scheduler || "simple";
-  state.defaultsSteps.value = d.steps || 8;
-  state.defaultsStepsVal.textContent = d.steps || 8;
-  state.defaultsCFG.value = d.cfg || 1.0;
-  state.defaultsCFGVal.textContent = d.cfg || 1.0;
-  state.defaultsDenoise.value = d.denoise || 1.0;
-  state.defaultsDenoiseVal.textContent = d.denoise || 1.0;
-  state.defaultsMP.value = d.mp || 1.54;
-  state.defaultsAR.value = d.ar || "9:16";
-  state.defaultsLora1Name.value = d.lora1_name || "none";
-  state.defaultsLora1Strength.value = d.lora1_strength || 0.0;
-  state.defaultsLora1StrengthVal.textContent = d.lora1_strength || 0.0;
-  state.defaultsLora2Name.value = d.lora2_name || "none";
-  state.defaultsLora2Strength.value = d.lora2_strength || 0.0;
-  state.defaultsLora2StrengthVal.textContent = d.lora2_strength || 0.0;
+  state.defaultsSampler.value = d.sampler ?? "euler";
+  state.defaultsScheduler.value = d.scheduler ?? "simple";
+  state.defaultsSteps.value = d.steps ?? 8;
+  state.defaultsStepsVal.textContent = d.steps ?? 8;
+  state.defaultsCFG.value = d.cfg ?? 1.0;
+  state.defaultsCFGVal.textContent = d.cfg ?? 1.0;
+  state.defaultsDenoise.value = d.denoise ?? 1.0;
+  state.defaultsDenoiseVal.textContent = d.denoise ?? 1.0;
+  state.defaultsMP.value = d.mp ?? 1.54;
+  state.defaultsAR.value = d.ar ?? "9:16";
+  state.defaultsLora1Name.value = d.lora1_name ?? "none";
+  state.defaultsLora1Strength.value = d.lora1_strength ?? 0.0;
+  state.defaultsLora1StrengthVal.textContent = d.lora1_strength ?? 0.0;
+  state.defaultsLora2Name.value = d.lora2_name ?? "none";
+  state.defaultsLora2Strength.value = d.lora2_strength ?? 0.0;
+  state.defaultsLora2StrengthVal.textContent = d.lora2_strength ?? 0.0;
 }
 
 function collectFormDefaults() {
@@ -95,6 +97,14 @@ export function loadDefaultsTab() {
   refreshVariants(model, wanted);
 }
 
+/** Point the Defaults mode selector at the Generation mode — the settings being edited are the
+ * ones the next render will use. Called when the settings sheet opens and when the mode changes. */
+export function syncModeToGeneration() {
+  if (!state.defaultsMode) return;
+  const gen = (state.generationMode && state.generationMode.value === "I2I") ? "i2i" : "t2i";
+  if (state.defaultsMode.value !== gen) state.defaultsMode.value = gen;
+}
+
 export function saveDefaults() {
   const model = getActiveDefaultsModel();
   const mode = state.defaultsMode.value || "t2i";
@@ -107,6 +117,7 @@ export function saveDefaults() {
     defaults: collectFormDefaults(),
   }).then(data => {
     showToast(data.message || "Defaults saved", data.status === "ok" ? "success" : "error");
+    if (data.status === "ok" && variant) refreshVariants(model, variant, loadDefaultsTab);
   });
 }
 
@@ -121,7 +132,10 @@ export function resetDefaults() {
         return;
       }
       fillFormFromDefaults(data);
-      showToast(variant ? "Variant reset to model defaults" : "Defaults reset to config", "success");
+      const v = (mutableState.variants[model] || []).find(x => x.id === variant);
+      showToast(variant
+        ? `${v ? v.name : "Variant"} ${mode.toUpperCase()} reset to model defaults`
+        : "Defaults reset to config", "success");
     })
     .catch(() => showToast("Failed to reset defaults", "error"));
 }
@@ -179,6 +193,7 @@ export function bindDefaultsTab() {
 
 function addVariant() {
   const model = getActiveDefaultsModel();
+  const mode = state.defaultsMode.value || "t2i";
   const name = ((state.variantNameInput && state.variantNameInput.value) || "").trim();
   if (!name) {
     showToast("Type a name for the variant", "error");
@@ -186,7 +201,9 @@ function addVariant() {
     return;
   }
   // Starts from whatever the form shows now (so a tweaked model defaults can be saved as-is).
-  saveVariant({ action: "save", unet_name: model, name, defaults: collectFormDefaults() })
+  // An existing name is overwritten (that mode's block only); a new name makes a variant that
+  // covers both modes (the other mode is seeded from the model's defaults server-side).
+  saveVariant({ action: "save", unet_name: model, name, mode, defaults: collectFormDefaults() })
     .then(data => {
       if (data.status !== "ok") {
         showToast(data.message || "Could not create the variant", "error");
